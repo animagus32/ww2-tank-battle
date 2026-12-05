@@ -4,8 +4,8 @@ Normandy, summer 1944: a 54-second orchard tank encounter, an armour exhibit of 
 
 **English** | [中文](README.zh-CN.md)
 
-Repository: <https://github.com/animagus32/ww2-fleet-orchard> ·
-Live site: <https://animagus32.github.io/ww2-fleet-orchard/>
+Repository: <https://github.com/animagus32/ww2-tank-battle> ·
+Live site: <https://animagus32.github.io/ww2-tank-battle/>
 
 WWII Fleets · Normandy Orchard is a standalone repository of the WWII Fleets project. It shares one browser kernel with the other scenes — see [ww2-fleet-core](https://github.com/animagus32/ww2-fleet-core).
 
@@ -66,7 +66,7 @@ The modelling notes record the archival basis, the reconstruction choices and th
 
 ## Kernel snapshot
 
-This repository carries a snapshot of [ww2-fleet-core](https://github.com/animagus32/ww2-fleet-core): 5353439bc005fa07d412c99ae475a2f31cc926d4. The kernel files sit at **the same relative paths**, so module references and asset manifests need no rewriting.
+This repository carries a snapshot of [ww2-fleet-core](https://github.com/animagus32/ww2-fleet-core): 717c814e54983afa974be9ee99b6d2c6df15d429. The kernel files sit at **the same relative paths**, so module references and asset manifests need no rewriting.
 
 - Snapshot manifest: [vendor/core-manifest.json](vendor/core-manifest.json) (per-file sha256)
 - Shared sea textures: `runtime/fleet/`; the third-party runtime and its licences: `runtime/vendor/`
