@@ -10,6 +10,7 @@ import {
     orchardTrees,roadCover,roadZ,shellCoverHeight,terrainHeight,townBoard,townLandmarks,townPlaza
 } from '../lib/orchard-board.mjs';
 import {sampleTrackDust} from '../lib/orchard-track-dust.mjs';
+import {battleModes,normalizeScoreTarget} from '../lib/orchard-modes.mjs';
 import vehicles from '../lib/orchard-vehicles.json' with {type:'json'};
 
 function advance(s,n,controls=()=>({})){
@@ -1103,6 +1104,32 @@ test('the player waits by the wreck and returns to the same vehicle',()=>{
     assert.equal(s.player.player,true);
     assert.equal(s.player.lives,1);
     assert.equal(s.playerRespawnAt,0);
+});
+
+test('the points match defaults to 1000 and takes an adjusted goal',()=>{
+    const s=createGame(147,'sherman');
+    assert.equal(s.rules.scoreTarget,1000);
+    const adjusted=createGame(147,'sherman','hard','town','respawn',2500);
+    assert.equal(adjusted.rules.scoreTarget,2500);
+    // The elimination mode has no goal and keeps the frozen preset.
+    const classic=classicGame(147,'sherman');
+    assert.equal(classic.rules.scoreTarget,0);
+    assert.equal(classic.rules,battleModes.classic);
+    // A points match carries its own rules, so the goal can move during the match.
+    assert.notEqual(s.rules,battleModes.respawn);
+    s.rules.scoreTarget=400;
+    assert.equal(s.rules.scoreTarget,400);
+    assert.equal(battleModes.respawn.scoreTarget,1000);
+});
+
+test('the score goal only accepts a sane number of points',()=>{
+    assert.equal(normalizeScoreTarget(1200),1200);
+    assert.equal(normalizeScoreTarget('1500'),1500);
+    assert.equal(normalizeScoreTarget(25),100);
+    assert.equal(normalizeScoreTarget(99999),5000);
+    assert.equal(normalizeScoreTarget('abc'),1000);
+    assert.equal(normalizeScoreTarget(0),1000);
+    assert.equal(normalizeScoreTarget(-5),1000);
 });
 
 test('the respawn match ends on the score goal instead of elimination',()=>{

@@ -15,28 +15,32 @@ class OrchardSequenceTest(unittest.TestCase):
             return json.loads(stream.read(length))
 
     def test_game_tracks_keep_their_morphs_and_steering_offsets(self):
-        glb = self.read_glb('arcade-tanks.glb')
-        nodes = glb['nodes']
+        root = Path(__file__).resolve().parents[1]
+        vehicles = json.loads((root / 'lib/orchard-vehicles.json').read_text())
+        seen_units = set()
+        for key in vehicles:
+            glb = self.read_glb(f'tanks/{key}.glb')
+            nodes = glb['nodes']
 
-        def subtree(node):
-            yield node
-            for child in node.get('children', []):
-                yield from subtree(nodes[child])
+            def subtree(node):
+                yield node
+                for child in node.get('children', []):
+                    yield from subtree(nodes[child])
 
-        tanks = [n for n in nodes if 'unitId' in n.get('extras', {})]
-        self.assertEqual({n['extras']['unitId'] for n in tanks},
-                         {'218','413','M24','M26','TigerI','TigerII','T34','KV1','M1542','KV2'})
-        self.assertTrue(all('bufferView' in image for image in glb['images']))
-        for tank in tanks:
-            parts=list(subtree(tank))
+            tanks = [n for n in nodes if 'unitId' in n.get('extras', {})]
+            self.assertEqual(len(tanks), 1, f'tanks/{key}.glb should contain one tank root')
+            self.assertTrue(all('bufferView' in image for image in glb.get('images', [])))
+            tank = tanks[0]
+            seen_units.add(tank['extras']['unitId'])
+            parts = list(subtree(tank))
             self.assertIn('CC-BY-4.0', tank['extras']['license'])
             self.assertTrue(tank['extras']['source'].startswith(('https://sketchfab.com/3d-models/', 'https://tankmuseum.org/')))
-            for prop in ('slide','turretId','suspensionId'):
-                self.assertEqual(sum(prop in n.get('extras',{}) for n in parts),1)
-            turret=next(n for n in parts if 'turretId' in n.get('extras',{}))
-            slide=next(n for n in subtree(turret) if n.get('extras',{}).get('slide'))
+            for prop in ('slide', 'turretId', 'suspensionId'):
+                self.assertEqual(sum(prop in n.get('extras', {}) for n in parts), 1)
+            turret = next(n for n in parts if 'turretId' in n.get('extras', {}))
+            slide = next(n for n in subtree(turret) if n.get('extras', {}).get('slide'))
             self.assertTrue(any('mesh' in n for n in subtree(slide)))
-            self.assertTrue(any('rollingRadius' in n.get('extras',{}) for n in parts))
+            self.assertTrue(any('rollingRadius' in n.get('extras', {}) for n in parts))
             belts = [n for n in subtree(tank) if 'shoePitch' in n.get('extras', {})]
             self.assertEqual(len(belts), 2)
             offsets = sorted(n['extras']['trackOffset'] for n in belts)
@@ -50,6 +54,8 @@ class OrchardSequenceTest(unittest.TestCase):
                     for primitive in mesh['primitives']:
                         morph, = primitive['targets']
                         self.assertIn('POSITION', morph)
+        self.assertEqual(seen_units,
+                         {'218', '413', 'M24', 'M26', 'TigerI', 'TigerII', 'T34', 'KV1', 'M1542', 'KV2'})
 
     def test_whole_sequence_survives_gltf_export(self):
         glb = self.read_glb('le-verger.glb')

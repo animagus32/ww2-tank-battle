@@ -1,15 +1,41 @@
 """Serve the 二战舰队 · 诺曼底果园 pages."""
 import argparse
+from collections import OrderedDict
+import gzip
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
 from pathlib import Path
+import threading
 
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_PORT = 8023
 MAX_REQUEST_BYTES = 32_768
-PAGES = {'bocage.html', 'tank-exhibit.html', 'tank-battle.html'}
+PAGES = {'bocage.html', 'tank-battle.html', 'tank-exhibit.html'}
+GZIP_EXTENSIONS = {".html", ".css", ".js", ".mjs", ".json", ".svg", ".txt"}
+GZIP_MIN_BYTES = 1024
+_GZIP_LOCK = threading.Lock()
+_GZIP_CACHE = OrderedDict()
+_GZIP_CACHE_MAX = 64
+
+
+def compressed_bytes(target, st):
+    """Return gzip-compressed bytes for a static text asset with bounded caching."""
+    key = (str(target), st.st_mtime_ns, st.st_size)
+    with _GZIP_LOCK:
+        cached = _GZIP_CACHE.get(key)
+        if cached is not None:
+            _GZIP_CACHE.move_to_end(key)
+            return cached
+    data = gzip.compress(target.read_bytes(), compresslevel=6)
+    with _GZIP_LOCK:
+        _GZIP_CACHE[key] = data
+        _GZIP_CACHE.move_to_end(key)
+        while len(_GZIP_CACHE) > _GZIP_CACHE_MAX:
+            _GZIP_CACHE.popitem(last=False)
+    return data
 
 
 class FleetHandler(SimpleHTTPRequestHandler):
@@ -31,20 +57,66 @@ class FleetHandler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
+    def _allowed_target(self):
+        path = Path(self.translate_path(self.path)).resolve()
+        if not path.is_relative_to(ROOT):
+            return None
+        relative = path.relative_to(ROOT)
+        if relative == Path("."):
+            candidate = ROOT / "index.html"
+            return candidate if candidate.is_file() else None
+        if relative.as_posix() in PAGES and path.is_file():
+            return path
+        if (relative.parts[0] in {"lib", "runtime"} and path.is_file()
+                and not any(part.startswith(".") for part in relative.parts)):
+            return path
+        return None
+
     def send_head(self):
         if not self.is_local_host():
             self.send_error(HTTPStatus.FORBIDDEN)
             return None
-        path = Path(self.translate_path(self.path)).resolve()
-        if path.is_relative_to(ROOT):
-            relative = path.relative_to(ROOT)
-            if relative == Path(".") or relative.as_posix() in PAGES:
-                return super().send_head()
-            if (relative.parts[0] in {"lib", "runtime"} and path.is_file()
-                    and not any(part.startswith(".") for part in relative.parts)):
-                return super().send_head()
-        self.send_error(HTTPStatus.NOT_FOUND)
-        return None
+        target = self._allowed_target()
+        if target is None:
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return None
+
+        st = target.stat()
+        etag = f'W/"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        compressible = target.suffix.lower() in GZIP_EXTENSIONS and st.st_size >= GZIP_MIN_BYTES
+        inm = self.headers.get("If-None-Match", "")
+        if inm == "*" or etag in [tok.strip() for tok in inm.split(",") if tok.strip()]:
+            self.send_response(HTTPStatus.NOT_MODIFIED)
+            self.send_header("ETag", etag)
+            if compressible:
+                self.send_header("Vary", "Accept-Encoding")
+            self.end_headers()
+            return None
+
+        accepts_gzip = "gzip" in self.headers.get("Accept-Encoding", "").lower()
+        ctype = self.guess_type(str(target))
+        if compressible and accepts_gzip:
+            gz = compressed_bytes(target, st)
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Content-Length", str(len(gz)))
+            self.send_header("ETag", etag)
+            self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Last-Modified", self.date_time_string(st.st_mtime))
+            self.end_headers()
+            return io.BytesIO(gz)
+
+        handle = target.open("rb")
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(st.st_size))
+        self.send_header("ETag", etag)
+        if compressible:
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Last-Modified", self.date_time_string(st.st_mtime))
+        self.end_headers()
+        return handle
 
     def reply(self, status, **data):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")

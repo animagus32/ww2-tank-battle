@@ -163,6 +163,10 @@
 .mode-choice{display:inline-flex;align-items:center;gap:5px;color:var(--dim);white-space:nowrap}
 .mode-choice select{padding:3px 4px;background:#26392e;border:1px solid #728573;border-radius:2px;color:var(--paper);font:inherit;cursor:pointer}
 .mode-choice select:disabled{opacity:.55;cursor:default}
+.score-target-choice{display:inline-flex;align-items:center;gap:5px;color:var(--dim);white-space:nowrap}
+.score-target-choice input{width:72px;padding:3px 4px;background:#26392e;border:1px solid #728573;border-radius:2px;color:var(--paper);font:inherit}
+.score-target-choice input:disabled{opacity:.55;cursor:default}
+.score-target-choice input:focus{outline:1px solid #c9a961}
 
 /* Respawn match: redeploy countdown, score bar and the shortcut sheet */
 .vehicle-hud[hidden]{display:none}

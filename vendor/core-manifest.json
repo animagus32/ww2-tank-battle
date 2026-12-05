@@ -1,6 +1,6 @@
 {
   "core_repo": "ww2-fleet-core",
-  "core_version": "958db764ff2e046cc35088f19f5c0f91661795fa",
+  "core_version": "5353439bc005fa07d412c99ae475a2f31cc926d4",
   "files": {
     "lib/fleet-exhibit/model_pick.js": {
       "sha256": "fc9c5e17b3ca404aae28fbc414cb6db32e112b153220c402182bea3287fc394d",
@@ -11,8 +11,8 @@
       "bytes": 5805
     },
     "lib/i18n/en.mjs": {
-      "sha256": "91bb44b4d59e862231aa973594e4424be0a03a0eabf11e6966873d8354c7702c",
-      "bytes": 111032
+      "sha256": "095fa9b6060e8d5cfd3ec557b78326937808d297687bc792a3e6fe41f5249d9f",
+      "bytes": 111165
     },
     "lib/i18n/language.css": {
       "sha256": "4c5f45e8df29c8a526ac971f68ba3015c0d04278ad70b06d25d0ab603e825a44",

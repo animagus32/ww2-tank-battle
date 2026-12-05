@@ -98,11 +98,37 @@ test('the reported ratio only grows and ends at a full load', async () => {
     });
     await tracker.parse('map',await tracker.download('map','map.glb'));
     await tracker.parse('prop',await tracker.download('prop','flight-prop.glb'));
-    await tracker.parse('tanks',await tracker.download('tanks','arcade-tanks.glb'));
+    await tracker.parse('tanks',await tracker.download('tanks','tanks/sherman.glb'));
     assert.ok(reports.length>=3);
     for(let i=1;i<reports.length;i++)assert.ok(reports[i]>=reports[i-1],'the ratio never goes backwards');
     assert.equal(reports.at(-1),1);
     assert.ok(tracker.loader,'the tracker hands back the loader it created');
+});
+
+test('downloadGroup and parseGroup aggregate bytes and texture decode counts across tank files', async () => {
+    const reports=[];
+    const p1=new Uint8Array(24).buffer,p2=new Uint8Array(40).buffer;
+    const fetchImpl=async url=>{
+        const payload=url.includes('sherman')?p1:p2;
+        return fakeFetch(payload,16)(url);
+    };
+    const tracker=makeLoadTracker({},info=>reports.push({...info}),{
+        fetchImpl,createLoader:fakeLoader(3)
+    });
+    const buffers=await tracker.downloadGroup('tanks',['tanks/sherman.glb','tanks/panzer4.glb']);
+    assert.equal(buffers.length,2);
+    assert.equal(buffers[0].byteLength,24);
+    assert.equal(buffers[1].byteLength,40);
+    assert.equal(tracker.tasks.tanks.loaded,64);
+    assert.equal(tracker.tasks.tanks.total,64);
+
+    const gltfs=await tracker.parseGroup('tanks',[glbWithImages(2),glbWithImages(4)]);
+    assert.equal(gltfs.length,2);
+    const decodes=reports.filter(r=>r.phase==='parse');
+    assert.equal(decodes[0].imageTotal,6);
+    assert.equal(decodes.at(-1).textures,6);
+    assert.equal(tracker.tasks.tanks.phase,'done');
+    for(let i=1;i<reports.length;i++)assert.ok(reports[i].ratio>=reports[i-1].ratio);
 });
 
 test('the page talks about the file that is being worked on right now', () => {
@@ -144,8 +170,7 @@ test('the battle page gives every element a unique id', () => {
     assert.deepEqual(duplicates,[],'duplicate ids make the first match win');
 });
 
-test('the garage controls are live while the battlefield is still loading', () => {
-    const html=fs.readFileSync(path.join(ROOT,'tank-battle.html'),'utf8');
+test('the garage controls are live while the battlefield is still loading', () => {    const html=fs.readFileSync(path.join(ROOT,'tank-battle.html'),'utf8');
     const tag=id=>{
         const match=html.match(new RegExp(`<[^>]*id="${id}"[^>]*>`));
         assert.ok(match,`the page carries #${id}`);
@@ -167,4 +192,14 @@ test('the loading copy reads in English as well', () => {
     assert.equal(english('已下载 12.3 / 46.5 MB'),'Downloaded 12.3 / 46.5 MB');
     assert.equal(english('已解码 42/107 张贴图'),'Decoded 42/107 textures');
     assert.equal(english('正在装载…'),'Loading…');
+});
+
+test('the garage lets the points goal be adjusted', () => {
+    const html=fs.readFileSync(path.join(ROOT,'tank-battle.html'),'utf8');
+    assert.ok(html.includes('id="score-target"'),'the garage carries a points goal input');
+    assert.ok(html.includes('id="score-goal">1000'),'the score panel starts at the default goal');
+    const play=fs.readFileSync(path.join(ROOT,'lib/orchard-play.mjs'),'utf8');
+    assert.ok(play.includes('normalizeScoreTarget'),'the page normalises the goal');
+    assert.ok(play.includes('localStorage.setItem(scoreTargetKey'),'the choice is remembered');
+    assert.ok(play.includes('state.rules.scoreTarget=scoreTarget'),'the goal follows during a match');
 });

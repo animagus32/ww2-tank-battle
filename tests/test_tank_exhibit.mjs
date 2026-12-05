@@ -278,23 +278,36 @@ test('both tank pages explain how to open them when the browser blocks the modul
     }
 });
 
-test('arcade-tanks.glb belt morph targets wrap around sprockets without front/rear bulge', async () => {
+test('split tank GLBs keep belt morph targets wrapping around sprockets without front/rear bulge', async () => {
     const prevSelf = Object.getOwnPropertyDescriptor(globalThis, 'self');
     const prevBitmap = Object.getOwnPropertyDescriptor(globalThis, 'createImageBitmap');
+    const prevImage = Object.getOwnPropertyDescriptor(globalThis, 'Image');
     if (typeof globalThis.self === 'undefined') globalThis.self = globalThis;
     if (typeof globalThis.createImageBitmap === 'undefined') {
         globalThis.createImageBitmap = async () => ({width: 1, height: 1});
     }
+    if (typeof globalThis.Image === 'undefined') {
+        globalThis.Image = class {
+            set src(_) {
+                queueMicrotask(() => {
+                    this.height = 1;
+                    this.onload?.();
+                });
+            }
+        };
+    }
     try {
-        const buf = fs.readFileSync(path.join(ROOT, 'runtime/bocage/arcade-tanks.glb'));
         const loader = new T.GLTFLoader();
         loader.setMeshoptDecoder(MeshoptDecoder);
-        const gltf = await loader.parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
-        gltf.scene.updateMatrixWorld(true);
 
         const seen = new Set();
         const roots = [];
-        gltf.scene.traverse(o => { if (o.userData?.unitId) roots.push(o); });
+        for (const type of Object.keys(vehicles)) {
+            const buf = fs.readFileSync(path.join(ROOT, 'runtime/bocage/tanks', `${type}.glb`));
+            const gltf = await loader.parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
+            gltf.scene.updateMatrixWorld(true);
+            gltf.scene.traverse(o => { if (o.userData?.unitId) roots.push(o); });
+        }
         assert.equal(roots.length, 10);
 
         const v0 = new T.Vector3();
@@ -387,5 +400,7 @@ test('arcade-tanks.glb belt morph targets wrap around sprockets without front/re
         else delete globalThis.self;
         if (prevBitmap) Object.defineProperty(globalThis, 'createImageBitmap', prevBitmap);
         else delete globalThis.createImageBitmap;
+        if (prevImage) Object.defineProperty(globalThis, 'Image', prevImage);
+        else delete globalThis.Image;
     }
 });
