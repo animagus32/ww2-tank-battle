@@ -1,4 +1,4 @@
-"""Serve the 二战舰队 · 诺曼底果园 pages."""
+"""Serve the 二战坦克大战 · 诺曼底果园 pages."""
 import argparse
 from collections import OrderedDict
 import gzip
@@ -13,7 +13,7 @@ import threading
 ROOT = Path(__file__).resolve().parent
 DEFAULT_PORT = 8023
 MAX_REQUEST_BYTES = 32_768
-PAGES = {'tank-exhibit.html', 'tank-battle.html', 'bocage.html'}
+PAGES = {'tank-exhibit.html', 'bocage.html', 'tank-battle.html'}
 GZIP_EXTENSIONS = {".html", ".css", ".js", ".mjs", ".json", ".svg", ".txt"}
 GZIP_MIN_BYTES = 1024
 _GZIP_LOCK = threading.Lock()
@@ -135,7 +135,7 @@ def main():
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", args.port), FleetHandler) as server:
-        print(f"二战舰队 · 诺曼底果园: http://127.0.0.1:{server.server_port}/", flush=True)
+        print(f"二战坦克大战 · 诺曼底果园: http://127.0.0.1:{server.server_port}/", flush=True)
         server.serve_forever()
 
 

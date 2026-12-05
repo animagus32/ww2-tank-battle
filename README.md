@@ -1,21 +1,30 @@
-# WWII Fleets · Normandy Orchard
+# WWII Tank Battle · Normandy Orchard
 
-Normandy, summer 1944: a 54-second orchard tank encounter, an armour exhibit of the campaign vehicles, and a tank battle across two switchable battlefields.
+Playable 3D WWII tank battle in the browser: 10 tanks across 4 nations (US/DE/SU/IT), 2 switchable Normandy battlefields, real-engine Web Audio synthesis, a 10-tank 3D exhibit, and a 54-second orchard encounter.
 
 **English** | [中文](README.zh-CN.md)
 
-Repository: <https://github.com/animagus32/ww2-tank-battle> ·
-Live site: <https://animagus32.github.io/ww2-tank-battle/>
+[![Play Now](https://img.shields.io/badge/Play_Now-Live_Demo-2ea44f?style=for-the-badge)](https://animagus32.github.io/ww2-tank-battle/tank-battle.html) [![Offline HTML](https://img.shields.io/badge/Download-Offline_HTML-1f6feb?style=for-the-badge)](https://github.com/animagus32/ww2-tank-battle/releases/latest) [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
-WWII Fleets · Normandy Orchard is a standalone repository of the WWII Fleets project. It shares one browser kernel with the other scenes — see [ww2-fleet-core](https://github.com/animagus32/ww2-fleet-core).
+[![WWII Tank Battle · Normandy Orchard](docs/media/tank-battle.gif)](https://animagus32.github.io/ww2-tank-battle/tank-battle.html)
 
-## Pages
+WWII Tank Battle · Normandy Orchard is a standalone repository in the [WWII Fleets & Tank Battle](https://github.com/animagus32/ww2-fleet-core) series. It shares the core runtime, i18n, and loader modules while running independently.
+
+## Highlights
+
+- 10 playable WWII tanks across 4 nations (M4 Sherman, M24 Chaffee, M26 Pershing, Panzer IV, Tiger I, Tiger II, T-34-85, KV-1E, KV-2, M15/42) with 1v1–6v6 squad rosters and 2 switchable maps
+- Per-tank real-engine Web Audio synthesis (radial, V8, Maybach V12, Soviet V-2 diesel clatter), electric/hydraulic turret traverse motors, and caliber-scaled gun blast & recoil
+- Armor-angle penetration, slope ricochets, module hits (tracks/engine/turret), and ammo-rack detonation
+- Fast on-demand loading (~5 MB first load via Meshopt + EXT_texture_webp) plus standalone single-file offline HTML releases
+- Zero build step: vanilla HTML, CSS, ES Modules, WebGL 2, and procedural/Blender-rebuilt assets
+
+## Play & explore online
 
 | Page | Contents |
 | --- | --- |
-| [Orchard Crossroads · Tank Encounter](bocage.html) | Eight tanks on two lanes in a 54-second film |
-| [Orchard Defense · Tank Battle](tank-battle.html) | Configure squads and battle in a Normandy town |
-| [Orchard Armor · Tank Exhibit](tank-exhibit.html) | Inspect the tanks, turrets, tracks and firing demos |
+| [**Orchard Crossroads · Tank Encounter**](https://animagus32.github.io/ww2-tank-battle/bocage.html) | Eight tanks on two lanes in a 54-second film |
+| [**Orchard Defense · Tank Battle**](https://animagus32.github.io/ww2-tank-battle/tank-battle.html) | 10 WWII tanks across 4 nations, 1v1–6v6 battles on 2 maps |
+| [**Orchard Armor · Tank Exhibit**](https://animagus32.github.io/ww2-tank-battle/tank-exhibit.html) | Inspect the 10 tanks, turrets, tracks and firing demos |
 
 ## Running locally
 
@@ -32,14 +41,13 @@ This repository does not provide a large-model decision endpoint; the pages only
 
 ## Offline exhibits
 
-The offline exhibits pack the page, the models, the textures and the audio into a single HTML file that opens straight from the browser. This repository ships the following offline exhibits: `bocage.html`, `tank-battle.html`, `tank-exhibit.html`.
+The offline exhibits pack the page, 3D models, textures, and audio into a standalone HTML file that opens straight from disk: `bocage.html`, `tank-battle.html`, `tank-exhibit.html`.
 
 ```sh
-bocage-exhibit: ## 导出诺曼底坦克沙盘与对战
-	$(PYTHON) tools/export_bocage.py
+make bocage-exhibit
 ```
 
-Every exhibit is also distributed as a GitHub Release attachment. The Blender projects are not part of the release; the rebuild commands live in the modelling notes under [tools/blender/](tools/blender/).
+Pre-built offline files are available on the [GitHub Releases](https://github.com/animagus32/ww2-tank-battle/releases/latest) page. Blender source projects are excluded from releases; rebuild commands live in [tools/blender/](tools/blender/).
 
 ## Development and modelling
 
@@ -49,12 +57,12 @@ make check
 
 This runs the Python and Node.js tests and checks the working diff for whitespace problems.
 
-- Page logic, exhibits and replays, the WebGL scenes and the bilingual interface. [lib/](lib/)
-- The GLB models, textures, audio and third-party runtime libraries the pages read. [runtime/](runtime/)
-- The offline export scripts, the Blender sources and the modelling notes. [tools/](tools/)
-- The Node tests for battles, scenes and replays, and the Python service and export checks. [tests/](tests/)
+- Page logic, exhibits and replays, the WebGL scenes and the bilingual interface: [lib/](lib/)
+- The GLB models, textures, audio and third-party runtime libraries the pages read: [runtime/](runtime/)
+- The offline export scripts, the Blender sources and the modelling notes: [tools/](tools/)
+- The Node tests for battles, scenes and replays, and the Python service and export checks: [tests/](tests/)
 
-The modelling notes record the archival basis, the reconstruction choices and the rebuild commands. The native Blender projects (`.blend`) are large and are not published with the repository; they can be rebuilt from the sources. Running the pages and exporting the offline exhibits uses the assets under `runtime/`.
+The modelling notes record the archival basis, the reconstruction choices and the rebuild commands. Native Blender projects (`.blend`) are large and are not published with the repository; they can be rebuilt from the sources. Running the pages and exporting the offline exhibits uses the assets under `runtime/`.
 
 ## Modelling notes
 
@@ -66,16 +74,25 @@ The modelling notes record the archival basis, the reconstruction choices and th
 
 ## Kernel snapshot
 
-This repository carries a snapshot of [ww2-fleet-core](https://github.com/animagus32/ww2-fleet-core): 717c814e54983afa974be9ee99b6d2c6df15d429. The kernel files sit at **the same relative paths**, so module references and asset manifests need no rewriting.
+This repository carries a snapshot of [ww2-fleet-core](https://github.com/animagus32/ww2-fleet-core): `d2c69e85b329d0a6054b8c3f5fd6d2c208610e79`. The kernel files sit at **the same relative paths**, so module references and asset manifests need no rewriting.
 
 - Snapshot manifest: [vendor/core-manifest.json](vendor/core-manifest.json) (per-file sha256)
-- Shared sea textures: `runtime/fleet/`; the third-party runtime and its licences: `runtime/vendor/`
+- Shared sea textures: `runtime/fleet/`; third-party runtime and licences: `runtime/vendor/`
 
-Change the kernel in the project workspace and re-materialise this repository; do not edit the snapshot files here.
+Change the kernel in the source workspace and re-materialise this repository; do not edit snapshot files here.
+
+## Explore the series
+
+| Repository | Contents | Live site |
+| --- | --- | --- |
+| [ww2-fleet-core](https://github.com/animagus32/ww2-fleet-core) | The browser kernel shared by the WWII fleet and land exhibitions: i18n, the Three.js runtime, model and sea loading, audio and projection helpers, shared sea textures and the modelling method. | [Live Site](https://animagus32.github.io/ww2-fleet-core/) |
+| [ww2-fleet-midway](https://github.com/animagus32/ww2-fleet-midway) | Midway, June 1942: a three-dimensional exhibit of Akagi and Yorktown, carrier aircraft and flight deck operations, plus a replayable single-player fleet duel. | [Live Site](https://animagus32.github.io/ww2-fleet-midway/) |
+| [ww2-fleet-denmark](https://github.com/animagus32/ww2-fleet-denmark) | The Denmark Strait, 24 May 1941: a model exhibit of Hood, Prince of Wales, Prinz Eugen and Bismarck, plus a battle replay that follows the historical timeline. | [Live Site](https://animagus32.github.io/ww2-fleet-denmark/) |
+| [ww2-fleet-yamato](https://github.com/animagus32/ww2-fleet-yamato) | Yamato as she was in April 1945: close views of the bridge, forward deck, stern and waterline, a side-by-side comparison with Haruna at the same scale, and a version merged from two source models. | [Live Site](https://animagus32.github.io/ww2-fleet-yamato/) |
 
 ## Sources, credits and licence
 
 The exhibit pages and the matching Blender notes list the photographs, models and reference material they rely on. When reusing third-party assets, follow the licence and attribution of the original work. The original code in this repository is MIT licensed — see [LICENSE](LICENSE); third-party assets keep their own terms.
 
-- The browser runtime licences ship with the library files. [Three.js](runtime/vendor/three.LICENSE) · [meshoptimizer](runtime/vendor/meshoptimizer.LICENSE) · [Yuka](runtime/vendor/yuka.LICENSE)
-- Reference model credits and download sources: [参考模型/](参考模型/) (the folder name is kept from the source project).
+- The browser runtime licences ship with the library files: [Three.js](runtime/vendor/three.LICENSE) · [meshoptimizer](runtime/vendor/meshoptimizer.LICENSE) · [Yuka](runtime/vendor/yuka.LICENSE)
+- Reference model credits and download sources: [参考模型/](参考模型/) (folder name kept from source project).
