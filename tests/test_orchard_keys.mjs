@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {driveFor,shortcuts,shortcutFor,shortcutHelp} from '../lib/orchard-keys.mjs';
 
 test('escape stays unbound so the browser can always release the mouse',()=>{
@@ -42,4 +43,11 @@ test('the shortcut sheet lists every binding and explains escape',()=>{
     const text=shortcutHelp.flatMap(section=>section.items).map(item=>`${item.keys} ${item.label}`).join('\n');
     assert.match(text,/Esc/);
     assert.match(text,/只释放鼠标/);
+});
+
+test('starting or restarting a tank battle enables mouse-look by default on desktop',()=>{
+    const playSource=readFileSync(new URL('../lib/orchard-play.mjs',import.meta.url),'utf8');
+    assert.match(playSource,/const supportsMouseLook=Boolean\(canvas\.requestPointerLock && !matchMedia\('\(pointer:coarse\)'\)\.matches\)/);
+    assert.match(playSource,/function toggle\(lockMouse=true\)[\s\S]*if\(lockMouse\)void enterMouseLook\(true\)/);
+    assert.match(playSource,/function reset\(start,seed,lockMouse=start\)[\s\S]*if\(lockMouse\)void enterMouseLook\(true\)/);
 });
