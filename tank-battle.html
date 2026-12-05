@@ -3,7 +3,19 @@
 <title>果园防线 · 三维坦克对战</title><link rel="icon" href="data:,"><link rel="stylesheet" href="lib/orchard-game.css"><link rel="stylesheet" href="lib/i18n/language.css">
     <script type="module" src="lib/i18n/page.mjs"></script>
 </head>
-<body class="in-garage"><header class="mast"><a href="index.html" data-online>二战场景馆</a><i></i><span>陆战对战</span><a class="back" href="tank-exhibit.html">坦克展览 ↗</a><a class="mast-link" href="bocage.html">果园短片 ↗</a><button type="button" class="language-switch" data-language-switch lang="en" aria-label="Switch to English" hidden>English</button>
+<body class="in-garage"><p id="file-hint" hidden>本页面需由本机服务提供：在项目目录运行 make run，再访问 http://127.0.0.1:8023/tank-battle.html；离线单文件版本请直接打开 dist/tank-battle.html。直接双击 HTML 时浏览器会按跨源策略拦截模块脚本，所以按钮没有响应。</p>
+<script>
+    // 经典脚本：模块被拦截时（file:// 直接打开）仍会执行，用于提示正确的打开方式。
+    window.__fleetPageBooted = false;
+    if (location.protocol === 'file:') {
+        setTimeout(function () {
+            if (window.__fleetPageBooted) return;
+            var hint = document.getElementById('file-hint');
+            if (hint) hint.hidden = false;
+        }, 1200);
+    }
+</script>
+<header class="mast"><a href="index.html" data-online>二战场景馆</a><i></i><span>陆战对战</span><a class="back" href="tank-exhibit.html">坦克展览 ↗</a><a class="mast-link" href="bocage.html">果园短片 ↗</a><button type="button" class="language-switch" data-language-switch lang="en" aria-label="Switch to English" hidden>English</button>
         </header>
 <main><div class="heading"><div><small lang="fr">LE VERGER · NORMANDIE</small><h1>果园防线</h1></div><p class="heading-note" id="heading-note">诺曼底小镇（200 × 140 米）· 先配置双方阵营与坦克编组，再点击「开始对战」</p></div>
 <div id="garage-portraits" hidden aria-hidden="true">
@@ -41,6 +53,7 @@
 </section>
 <section id="station" aria-label="三维驾驶战场"><div class="strip"><button id="action" disabled>正在装载</button><button type="button" id="edit-roster" disabled title="返回编组面板调整双方坦克">调整编组</button><span><i class="lamp"></i> <strong id="phase">准备入场</strong></span><label class="difficulty-choice"><span>难度</span><select id="difficulty" title="调整敌车转动炮塔和开火的速度"><option value="easy">简单</option><option value="normal">普通</option><option value="hard" selected>困难</option></select></label><label class="mode-choice"><span>模式</span><select id="mode-choice" title="选择对局模式：复活模式双方都会重生，经典模式以歼灭决胜"></select></label><span id="lens-label">后上方跟车</span><span class="sound-controls"><button id="audio" title="发动机、炮声与命中声" aria-pressed="true">音效开</button><button id="music" aria-pressed="true" title="原创配乐《果园守夜》">配乐开</button></span><button id="fullscreen" title="切换全屏 (F)">全屏 ⛶</button></div>
 <div class="stage"><img id="drive-poster" src="runtime/bocage/drive-rear.webp" alt="从谢尔曼后上方看到炮塔、后甲板和前方的果园乡道" fetchpriority="high"><canvas id="field" tabindex="0" aria-label="三维果园小镇，坦克前进、倒车、转向，转动炮塔后开火"></canvas>
+<div id="load-overlay" class="load-overlay" role="status" aria-live="polite"><div class="load-card"><strong id="load-stage">正在装载战场…</strong><div class="load-bar"><i id="load-fill"></i></div><small><span id="load-percent">0%</span> · <span id="load-detail">编组面板可先行配置</span></small></div></div>
 <div class="stage-vignette" aria-hidden="true"></div><div class="compass-wrap" aria-hidden="true"><canvas id="compass" width="720" height="52"></canvas></div><div id="threat-arrows" class="threat-arrows" aria-hidden="true"></div><div id="hit-direction" class="hit-direction" aria-hidden="true"><span></span></div>
 <div id="stage-flash" class="stage-flash" aria-hidden="true"></div><div id="hit-popups" class="hit-popups" aria-hidden="true"></div>
 <div id="redeploy" class="redeploy" hidden role="status" aria-live="polite"><div class="redeploy-card"><strong>重新部署中</strong><b id="redeploy-count">12.0 秒</b><div class="redeploy-bar"><i id="redeploy-fill"></i></div><small>坦克将在后方重新装填并返回战场</small></div></div>
@@ -83,4 +96,4 @@
 </ul>
 <p>主炮实录底音取自美国西点军校军乐团公有领域录音 <a href="https://commons.wikimedia.org/wiki/File:01_Salute_Cannon_Reveille.ogg">01 Salute Cannon Reveille</a>，经变调采样与冲击波叠加生成 75 mm 与 88 mm 炮声。</p>
 </details>
-</main><audio id="foley-bank" src="runtime/bocage/orchard-foley.flac" preload="none" hidden></audio><audio id="score-track" src="runtime/bocage/orchard-watch.mp3" preload="none" hidden></audio><script type="module" src="lib/orchard-play.mjs"></script></body></html>
+</main><audio id="foley-bank" src="runtime/bocage/orchard-foley.flac" preload="none" hidden></audio><audio id="score-audio" src="runtime/bocage/orchard-watch.mp3" preload="none" hidden></audio><script type="module" src="lib/orchard-play.mjs"></script></body></html>

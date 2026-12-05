@@ -158,6 +158,25 @@ body:has(.expanded){overflow:hidden}
     border-radius:4px;
 }
 
+#file-hint{
+    position:fixed;
+    left:50%;
+    bottom:18px;
+    transform:translateX(-50%);
+    z-index:20;
+    width:min(620px,calc(100vw - 32px));
+    margin:0;
+    padding:12px 16px;
+    background:#0f1a15f2;
+    border:1px solid var(--gold);
+    border-radius:6px;
+    color:var(--ink);
+    font-size:13px;
+    line-height:1.7;
+    box-shadow:0 12px 34px #00000066;
+}
+#file-hint code{font:600 12px/1 ui-monospace,monospace;color:var(--gold)}
+
 .drawer{padding:16px clamp(12px,3vw,55px) 24px}
 .drawer-heading{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
 .drawer-heading h2{font-size:17px}

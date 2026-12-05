@@ -1,0 +1,153 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+import {english} from '../lib/i18n/translate.mjs';
+import {LOAD_WEIGHTS,estimateBytes,imageCount,loadFocus,loadRatio,makeLoadTracker,taskRatio} from '../lib/orchard-loading.mjs';
+
+const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+
+// A minimal GLB header is enough to read the image count of a model.
+function glbWithImages(count){
+    const json={images:Array.from({length:count},()=>({bufferView:0,mimeType:'image/png'}))};
+    const jsonBytes=new TextEncoder().encode(JSON.stringify(json));
+    const pad=(4-(jsonBytes.length%4))%4;
+    const jsonChunk=new Uint8Array(jsonBytes.length+pad);
+    jsonChunk.set(jsonBytes);
+    const bin=new Uint8Array(4);
+    const total=20+8+jsonChunk.length+8+bin.length;
+    const out=new Uint8Array(total);
+    const view=new DataView(out.buffer);
+    view.setUint32(0,0x46546c67,true);view.setUint32(4,2,true);view.setUint32(8,total,true);
+    view.setUint32(12,jsonChunk.length,true);view.setUint32(16,0x4e4f534a,true);
+    out.set(jsonChunk,20);
+    const binHeader=20+8+jsonChunk.length;
+    view.setUint32(binHeader,bin.length,true);view.setUint32(binHeader+4,0x004e4942,true);
+    out.set(bin,binHeader+8);
+    return out.buffer;
+}
+
+function fakeFetch(payload,chunkSize=7){
+    return async()=>{
+        let offset=0;
+        return {
+            ok:true,status:200,
+            headers:{get:()=>String(payload.byteLength)},
+            body:{getReader:()=>({read:async()=>{
+                if(offset>=payload.byteLength)return {done:true};
+                const end=Math.min(payload.byteLength,offset+chunkSize);
+                const chunk=payload.slice(offset,end);
+                offset=end;
+                return {done:false,value:new Uint8Array(chunk)};
+            }})}
+        };
+    };
+}
+
+function fakeLoader(textureCount){
+    return manager=>{
+        const loader={
+            textureLoader:{
+                isImageBitmapLoader:true,
+                setCrossOrigin(){},setRequestHeader(){},setPath(){},
+                load:(source,onLoad)=>{onLoad({isImageBitmap:true,source});}
+            },
+            parseAsync:async()=>{
+                for(let i=0;i<textureCount;i++){
+                    await Promise.resolve();
+                    manager.itemStart('blob:'+i);
+                    manager.itemEnd('blob:'+i);
+                }
+                return {scene:{}};
+            }
+        };
+        return loader;
+    };
+}
+
+test('the load tracker reports the bytes that arrive and then the textures that decode', async () => {
+    const reports=[];
+    const payload=new Uint8Array(64).buffer;
+    const tracker=makeLoadTracker({},(info)=>reports.push({...info}),{
+        fetchImpl:fakeFetch(payload),createLoader:fakeLoader(4)
+    });
+    const buffer=await tracker.download('map','map.glb');
+    assert.equal(buffer.byteLength,64);
+    const downloads=reports.filter(r=>r.phase==='download');
+    assert.ok(downloads.length>1,'the download reports more than once');
+    assert.equal(downloads[0].loaded,0);
+    assert.equal(downloads.at(-1).loaded,64);
+    assert.equal(downloads.at(-1).total,64);
+    assert.ok(downloads.every(r=>r.file==='map'));
+
+    const parsed=await tracker.parse('map',glbWithImages(4));
+    assert.ok(parsed);
+    const decodes=reports.filter(r=>r.phase==='parse');
+    assert.equal(decodes[0].imageTotal,4);
+    assert.equal(decodes[0].textures,0);
+    assert.equal(decodes.at(-1).textures,4);
+    assert.equal(tracker.tasks.map.phase,'done');
+});
+
+test('the reported ratio only grows and ends at a full load', async () => {
+    const reports=[];
+    const tracker=makeLoadTracker({},(info)=>reports.push(info.ratio),{
+        fetchImpl:fakeFetch(new Uint8Array(32).buffer),createLoader:fakeLoader(6)
+    });
+    await tracker.parse('map',await tracker.download('map','map.glb'));
+    await tracker.parse('prop',await tracker.download('prop','flight-prop.glb'));
+    await tracker.parse('tanks',await tracker.download('tanks','arcade-tanks.glb'));
+    assert.ok(reports.length>=3);
+    for(let i=1;i<reports.length;i++)assert.ok(reports[i]>=reports[i-1],'the ratio never goes backwards');
+    assert.equal(reports.at(-1),1);
+    assert.ok(tracker.loader,'the tracker hands back the loader it created');
+});
+
+test('the page talks about the file that is being worked on right now', () => {
+    const tasks={
+        map:{id:'map',weight:LOAD_WEIGHTS.map,phase:'done',loaded:7,total:7,textures:3,imageTotal:3},
+        prop:{id:'prop',weight:LOAD_WEIGHTS.prop,phase:'done',loaded:1,total:1,textures:0,imageTotal:0},
+        tanks:{id:'tanks',weight:LOAD_WEIGHTS.tanks,phase:'parse',loaded:46,total:46,textures:5,imageTotal:107}
+    };
+    assert.equal(loadFocus(tasks).id,'tanks');
+    assert.equal(loadFocus({...tasks,tanks:{...tasks.tanks,phase:'download'}}).id,'tanks');
+    assert.ok(loadRatio(tasks)>0.8&&loadRatio(tasks)<1);
+    assert.equal(taskRatio({phase:'done'}),1);
+    assert.equal(taskRatio({phase:'queued'}),0);
+});
+
+test('an offline data URL still reports a believable size', () => {
+    assert.equal(estimateBytes('runtime/bocage/drive-orchard.glb'),0);
+    assert.equal(estimateBytes('data:model/gltf-binary;base64,AAAA'),3);
+});
+
+test('the battle page keeps the garage usable while the models load', () => {
+    const html=fs.readFileSync(path.join(ROOT,'tank-battle.html'),'utf8');
+    assert.ok(html.includes('id="load-overlay"'),'the page carries a loading overlay');
+    assert.ok(html.includes('id="load-fill"')&&html.includes('id="load-percent"'),'the overlay shows a ratio');
+    assert.ok(html.includes('id="load-stage"')&&html.includes('id="load-detail"'),'the overlay names the current step');
+    const play=fs.readFileSync(path.join(ROOT,'lib/orchard-play.mjs'),'utf8');
+    assert.ok(play.includes('showLoadProgress'),'the page listens to the loader');
+    assert.ok(play.includes('await view.loadTanks()'),'the battle waits for the tank models');
+    const setup=play.slice(play.indexOf('mapSelect.value=currentMap.id;'),play.indexOf("$('heading-note')"));
+    assert.ok(!setup.includes('disabled'),'the battlefield stays selectable while loading');
+    assert.ok(!play.includes('factionSelect.disabled=!ready'),'the garage is usable before the models land');
+    assert.ok(!play.includes('mixedInput.disabled=!ready'),'the garage is usable before the models land');
+});
+
+test('the battle page gives every element a unique id', () => {
+    const html=fs.readFileSync(path.join(ROOT,'tank-battle.html'),'utf8');
+    const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(match=>match[1]);
+    const duplicates=[...new Set(ids.filter((id,index)=>ids.indexOf(id)!==index))];
+    assert.deepEqual(duplicates,[],'duplicate ids make the first match win');
+});
+
+test('the loading copy reads in English as well', () => {
+    assert.equal(english('正在下载坦克模型…'),'Downloading tank models…');
+    assert.equal(english('正在解析战场地形…'),'Parsing battlefield terrain…');
+    assert.equal(english('已下载 12.3 / 46.5 MB'),'Downloaded 12.3 / 46.5 MB');
+    assert.equal(english('已解码 42/107 张贴图'),'Decoded 42/107 textures');
+    assert.equal(english('正在装载…'),'Loading…');
+});

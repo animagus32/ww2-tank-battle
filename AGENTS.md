@@ -19,6 +19,12 @@ make check                       # Python、Node 测试和 Git diff 空白符检
 make bocage-exhibit           # 导出诺曼底坦克沙盘与对战
 ```
 
+## 文档语言
+
+- 面向读者的文档**默认英文、中文另存一份**：`README.md` 是英文版，`README.zh-CN.md` 是中文版；建模说明同样遵循「英文为原路径，中文为 `<同名>.zh-CN.md`」，两份顶部互相给出语言链接。
+- 新增或修改读者文档时同步给出两个版本。翻译保留舰名、机型、文件名、命令、编号、日期与数值原样，术语与 `README.md` 已确立的译法一致。
+- 本文件与 `skills/` 面向协作者与工具链，保持中文，不做双语拆分。
+
 ## 修改与验证
 
 - 保持本机监听、Host / Origin 校验、静态白名单和 JSON 请求大小限制。
@@ -30,6 +36,6 @@ make bocage-exhibit           # 导出诺曼底坦克沙盘与对战
 
 ## 内核同步
 
-- 内核快照版本：1dfe90a53e50abfacf8feedac3eb2ece505462c5；逐文件哈希见 `vendor/core-manifest.json`。
+- 内核快照版本：02bac758f1675c0d62cd7b0ba7029ab3e7454a1a；逐文件哈希见 `vendor/core-manifest.json`。
 - 升级内核：先在项目工作区改内核 → 重新物化本仓库 → 跑 `make check` → 发布。
 - 本仓库的页面若引用其他场景的页面，使用 `https://animagus32.github.io/<仓库名>/` 形式的绝对地址。

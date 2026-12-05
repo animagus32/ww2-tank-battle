@@ -224,6 +224,7 @@ test('tank-exhibit.html contains all 10 cards, valid runtime asset paths, and co
         '诺曼底　／　1944 年夏',
         '装甲图鉴',
         '十款二战参战坦克三维检视',
+        '本页面需由本机服务提供：在项目目录运行 make run，再访问 http://127.0.0.1:8023/tank-exhibit.html；离线单文件版本请直接打开 dist/tank-exhibit.html。直接双击 HTML 时浏览器会按跨源策略拦截模块脚本，所以按钮没有响应。',
         '浏览三维模型　→',
         '观察位置',
         '炮塔转角',
@@ -262,6 +263,18 @@ test('tank-exhibit.html contains all 10 cards, valid runtime asset paths, and co
     for (const s of stringsToCheck) {
         const translated = english(s);
         assert.ok(!/\p{Script=Han}/u.test(translated), `Untranslated Han characters in "${s}" -> "${translated}"`);
+    }
+});
+
+test('both tank pages explain how to open them when the browser blocks the modules', () => {
+    for (const page of ['tank-exhibit.html', 'tank-battle.html']) {
+        const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+        assert.ok(html.includes('id="file-hint"'), `${page} should carry the file:// hint`);
+        assert.ok(html.includes('window.__fleetPageBooted = false'), `${page} should watch the boot flag`);
+    }
+    for (const module of ['lib/tank-exhibit.mjs', 'lib/orchard-play.mjs']) {
+        const src = fs.readFileSync(path.join(ROOT, module), 'utf8');
+        assert.ok(src.includes('window.__fleetPageBooted = true'), `${module} should mark the boot`);
     }
 });
 

@@ -7,6 +7,18 @@
 <link rel="stylesheet" href="lib/i18n/language.css">
 <script type="module" src="lib/i18n/page.mjs"></script>
 </head><body>
+<p id="file-hint" hidden>本页面需由本机服务提供：在项目目录运行 make run，再访问 http://127.0.0.1:8023/tank-exhibit.html；离线单文件版本请直接打开 dist/tank-exhibit.html。直接双击 HTML 时浏览器会按跨源策略拦截模块脚本，所以按钮没有响应。</p>
+<script>
+    // 经典脚本：模块被拦截时（file:// 直接打开）仍会执行，用于提示正确的打开方式。
+    window.__fleetPageBooted = false;
+    if (location.protocol === 'file:') {
+        setTimeout(function () {
+            if (window.__fleetPageBooted) return;
+            var hint = document.getElementById('file-hint');
+            if (hint) hint.hidden = false;
+        }, 1200);
+    }
+</script>
 <header>
     <div class="identity"><b>果园装甲</b><span>NORMANDY ARMOR</span></div>
     <nav aria-label="场景导航">
