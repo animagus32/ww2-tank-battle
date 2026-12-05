@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#131c18"><link rel="icon" href="data:,">
+<link rel="stylesheet" href="lib/tank-exhibit.css">
+<title>果园装甲 · 坦克三维展览</title>
+<link rel="stylesheet" href="lib/i18n/language.css">
+<script type="module" src="lib/i18n/page.mjs"></script>
+</head><body>
+<p id="file-hint" hidden>本页面需由本机服务提供：在项目目录运行 make run，再访问 http://127.0.0.1:8023/tank-exhibit.html；离线单文件版本请直接打开 dist/tank-exhibit.html。直接双击 HTML 时浏览器会按跨源策略拦截模块脚本，所以按钮没有响应。</p>
+<script>
+    // 经典脚本：模块被拦截时（file:// 直接打开）仍会执行，用于提示正确的打开方式。
+    window.__fleetPageBooted = false;
+    if (location.protocol === 'file:') {
+        setTimeout(function () {
+            if (window.__fleetPageBooted) return;
+            var hint = document.getElementById('file-hint');
+            if (hint) hint.hidden = false;
+        }, 1200);
+    }
+</script>
+<header>
+    <div class="identity"><b>果园装甲</b><span>NORMANDY ARMOR</span></div>
+    <nav aria-label="场景导航">
+        <button type="button" class="language-switch" data-language-switch lang="en" aria-label="Switch to English" hidden>English</button>
+        <a href="index.html" data-online>场景目录 ↗</a>
+        <button id="home" type="button" hidden>壁纸</button>
+        <button id="info" type="button">模型资料</button>
+        <a href="bocage.html">果园短片 ↗</a>
+        <a href="tank-battle.html">进入坦克对战 ↗</a>
+    </nav>
+</header>
+<main>
+<section id="stage" aria-label="坦克三维展览">
+    <img id="cover" src="runtime/bocage/bocage-encounter.webp" alt="诺曼底乡道上的美德两军坦克" fetchpriority="high">
+    <canvas id="gallery" hidden tabindex="0" aria-label="三维坦克藏品，可拖动旋转，滚轮或双指缩放，点击炮塔或炮管可试射"></canvas>
+    <div id="intro"><p>诺曼底　／　1944 年夏</p><h1>装甲图鉴</h1><div class="sub">十款二战参战坦克三维检视</div><button id="enter" type="button">浏览三维模型　→</button></div>
+    <div id="gallery-ui" hidden>
+        <div class="topbar">
+            <label>观察位置 <select id="lens"></select></label>
+            <label id="traverse-control">炮塔转角 <input id="traverse" type="range" min="-180" max="180" step="1" value="0"><output id="traverse-angle" for="traverse">0°</output></label>
+            <label id="elevation-control">炮管仰角 <input id="elevation" type="range" min="-10" max="18" step="1" value="0"><output id="elevation-angle" for="elevation">0°</output></label>
+            <div class="lights">
+                <button id="light" type="button" aria-pressed="false">黄昏</button>
+                <button id="ground" type="button" aria-pressed="true">地面</button>
+                <button id="expand" type="button" aria-label="全屏">全屏</button>
+            </div>
+        </div>
+        <div class="foot">
+            <div class="caption">
+                <p id="english"></p>
+                <h2 id="name"></h2>
+                <div id="note"></div>
+                <div id="specs" class="specs" aria-label="车辆参数"></div>
+            </div>
+            <div class="tools">
+                <button id="fire" type="button" title="演示主炮射击，也可直接点击模型上的炮塔或炮管">主炮试射</button>
+                <button id="drive" type="button" aria-pressed="false" title="开关履带与负重轮运转演示，也可点击模型履带">履带试转</button>
+                <button id="orbit" type="button" aria-pressed="false">环绕</button>
+                <button id="sound" type="button" aria-pressed="false">环境声</button>
+                <button id="out" type="button" aria-label="缩小">−</button>
+                <button id="in" type="button" aria-label="放大">＋</button>
+                <button id="reset" type="button" aria-label="复位视角" title="复位视角与炮塔">↺</button>
+            </div>
+        </div>
+    </div>
+    <output id="loading" hidden>正在打开模型…</output>
+</section>
+<section class="drawer" aria-label="参战坦克藏品">
+    <div class="drawer-heading"><h2>装甲藏品</h2><span>美军三款 · 德军三款 · 苏军三款 · 意军一款</span></div>
+    <div id="cards">
+        <button type="button" class="card" data-id="sherman" aria-pressed="false"><img src="runtime/bocage/garage/sherman.webp" alt=""><span><strong>M4 谢尔曼</strong><small>美军 · 中型</small></span></button>
+        <button type="button" class="card" data-id="chaffee" aria-pressed="false"><img src="runtime/bocage/garage/chaffee.webp" alt=""><span><strong>M24 霞飞</strong><small>美军 · 轻型</small></span></button>
+        <button type="button" class="card" data-id="pershing" aria-pressed="false"><img src="runtime/bocage/garage/pershing.webp" alt=""><span><strong>M26 潘兴</strong><small>美军 · 重型</small></span></button>
+        <button type="button" class="card" data-id="panzer4" aria-pressed="false"><img src="runtime/bocage/garage/panzer4.webp" alt=""><span><strong>四号坦克</strong><small>德军 · 中型</small></span></button>
+        <button type="button" class="card" data-id="tiger1" aria-pressed="false"><img src="runtime/bocage/garage/tiger1.webp" alt=""><span><strong>虎 I</strong><small>德军 · 重型</small></span></button>
+        <button type="button" class="card" data-id="tiger2" aria-pressed="false"><img src="runtime/bocage/garage/tiger2.webp" alt=""><span><strong>虎 II · 虎王</strong><small>德军 · 重型</small></span></button>
+        <button type="button" class="card" data-id="t34" aria-pressed="false"><img src="runtime/bocage/garage/t34.webp" alt=""><span><strong>T-34-85</strong><small>苏军 · 中型</small></span></button>
+        <button type="button" class="card" data-id="kv1" aria-pressed="false"><img src="runtime/bocage/garage/kv1.webp" alt=""><span><strong>KV-1E</strong><small>苏军 · 重型</small></span></button>
+        <button type="button" class="card" data-id="kv2" aria-pressed="false"><img src="runtime/bocage/garage/kv2.webp" alt=""><span><strong>KV-2</strong><small>苏军 · 重型</small></span></button>
+        <button type="button" class="card" data-id="m1542" aria-pressed="false"><img src="runtime/bocage/garage/m1542.webp" alt=""><span><strong>M15/42</strong><small>意军 · 中型</small></span></button>
+    </div>
+</section>
+</main>
+<dialog id="archive">
+    <div class="dialog-head"><h2>模型资料</h2><form method="dialog"><button>关闭</button></form></div>
+    <p>九款基础外观源自 Sketchfab 公开作品（CC BY 4.0），M26 潘兴由本项目 Blender 源码构建。所有车型均绑定炮塔回转、身管俯仰与后座、负重轮及左右履带动画，并为 M4 谢尔曼补绘橄榄色涂装与炮塔白星。装甲格数、机动系数及主炮表现沿用「果园防线」街机对战设定。苏军三款与意军一款属同一街机设定，未参加诺曼底战斗；KV-2 的炮塔重逾十二吨，按史实只在平地微幅回转。</p>
+    <p>主炮音效以美国西点军校公有领域实录（<a href="https://commons.wikimedia.org/wiki/File:01_Salute_Cannon_Reveille.ogg" target="_blank" rel="noopener">01 Salute Cannon Reveille</a>）为底音，叠加近距冲击波与炮闩回弹合成 75 mm 与 88 mm 两种口径。</p>
+    <div id="sheets"></div>
+</dialog>
+<audio id="foley-bank" preload="none" src="runtime/bocage/orchard-foley.flac" hidden></audio>
+<script type="module" src="lib/tank-exhibit.mjs"></script>
+</body></html>
