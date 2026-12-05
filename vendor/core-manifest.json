@@ -1,6 +1,6 @@
 {
   "core_repo": "ww2-fleet-core",
-  "core_version": "135e83a3870eccf644384d625b2a7d46e0d03216",
+  "core_version": "1dfe90a53e50abfacf8feedac3eb2ece505462c5",
   "files": {
     "lib/fleet-exhibit/model_pick.js": {
       "sha256": "fc9c5e17b3ca404aae28fbc414cb6db32e112b153220c402182bea3287fc394d",
