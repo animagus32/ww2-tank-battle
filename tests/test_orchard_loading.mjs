@@ -144,6 +144,23 @@ test('the battle page gives every element a unique id', () => {
     assert.deepEqual(duplicates,[],'duplicate ids make the first match win');
 });
 
+test('the garage controls are live while the battlefield is still loading', () => {
+    const html=fs.readFileSync(path.join(ROOT,'tank-battle.html'),'utf8');
+    const tag=id=>{
+        const match=html.match(new RegExp(`<[^>]*id="${id}"[^>]*>`));
+        assert.ok(match,`the page carries #${id}`);
+        return match[0];
+    };
+    // The roster works before the models arrive, so these may not start out disabled.
+    for(const id of ['friendly-faction','mixed-factions','map-choice']){
+        assert.ok(!tag(id).includes('disabled'),`#${id} must be usable while loading`);
+    }
+    // The start button waits for the tank models, the driving tools wait for the same.
+    for(const id of ['action','mouse-look','camera','zoom']){
+        assert.ok(tag(id).includes('disabled'),`#${id} waits for the models`);
+    }
+});
+
 test('the loading copy reads in English as well', () => {
     assert.equal(english('正在下载坦克模型…'),'Downloading tank models…');
     assert.equal(english('正在解析战场地形…'),'Parsing battlefield terrain…');
