@@ -36,6 +36,6 @@ make bocage-exhibit           # 导出诺曼底坦克沙盘与对战
 
 ## 内核同步
 
-- 内核快照版本：8f10cd76c61aed614406bfda340ab34963858cb8；逐文件哈希见 `vendor/core-manifest.json`。
+- 内核快照版本：958db764ff2e046cc35088f19f5c0f91661795fa；逐文件哈希见 `vendor/core-manifest.json`。
 - 升级内核：先在项目工作区改内核 → 重新物化本仓库 → 跑 `make check` → 发布。
 - 本仓库的页面若引用其他场景的页面，使用 `https://animagus32.github.io/<仓库名>/` 形式的绝对地址。
