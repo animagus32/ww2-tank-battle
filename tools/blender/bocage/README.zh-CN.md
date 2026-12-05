@@ -51,7 +51,7 @@ rtk node tools/blender/bocage/export_film.cjs http://127.0.0.1:8023/bocage.html
 
 ### 对战车库
 
-十车 Blender 工程（`Orchard-motor-pool.blend`） · [模型原件、作者及 CC BY 4.0 许可](../../../参考模型/Sketchfab-坦克/README.md) · [绑定与导出源码](sketchfab_garage.py)
+十车 Blender 工程（`Orchard-motor-pool.blend`） · [模型原件、作者及 CC BY 4.0 许可](../../../参考模型/Sketchfab-坦克/README.zh-CN.md) · [绑定与导出源码](sketchfab_garage.py)
 
 十辆车的炮塔、炮管、轮组和左右履带各自绑定，对战按同一套模型坐标放置炮口和驾驶镜头。履带推进形变（`Next shoe`）按各车实际履带外轮廓拟合闭合平滑中心线，并以弧长推进与法向偏移搬运顶点，使履带绕过前主动轮与后诱导轮时不向前后凸出；四号坦克固定在车体上的终传动减速器壳（`driveSprocket_002`）与后诱导轮张紧臂（`rearIdler_hub`）保留在车身不随轮轴旋转，以免转轮穿模前部装甲；M24 霞飞原件车体材质的 `alphaMode` 由 `BLEND` 转为 `MASK`（`alphaCutoff: 0.5`），在保留车尾散热格栅镂空的同时开启深度写入，避免旋转时履带与悬挂透穿车身；KV-1E 的半透明材质同样按 `alphaCutoff: 0.05` 转 `MASK`，保留镂空细节并避免穿模。车库保留原作涂装，M4 另加橄榄色车漆、车侧白星和行走部分材质。对战模型的贴图最长边缩至 1024 像素，发布包经 gltfpack 精简网格。车辆尺寸按果园道路适配，装甲格数和机动性为游戏设定。第三条命令从十车工程渲染选车卡片。
 
