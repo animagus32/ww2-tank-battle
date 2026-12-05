@@ -1,0 +1,1185 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    aimBloomSpec,aimPoint,ballisticSpec,beginGame,classifyHitZone,createGame,damageByFace,defaultItRoster,defaultRoster,defaultSuRoster,
+    driveSpec,enemyFactionOf,evaluateArmorHit,maxTeamSize,muzzle,normalizeRoster,pauseGame,readyRack,ricochetSpec,
+    rosterPresets,setDifficulty,solveGunAngles,stepGame,traceAimRay,zoneSpec
+} from '../lib/orchard-game.mjs';
+import {
+    BASE,brickAt,coverHeight,fieldBounds,inField,orchardBuildings,
+    orchardTrees,roadCover,roadZ,shellCoverHeight,terrainHeight,townBoard,townLandmarks,townPlaza
+} from '../lib/orchard-board.mjs';
+import {sampleTrackDust} from '../lib/orchard-track-dust.mjs';
+import vehicles from '../lib/orchard-vehicles.json' with {type:'json'};
+
+function advance(s,n,controls=()=>({})){
+    for(let i=0;i<n && s.mode==='playing';i++){
+        stepGame(s,controls(s));s.events.length=0;
+    }
+}
+// The default match is the respawn attrition mode. These cases pin the classic elimination rules.
+const classicGame=(seed=147,roster=defaultRoster,difficulty='hard',mapId='town')=>createGame(seed,roster,difficulty,mapId,'classic');
+test('difficulty changes the enemy turn and firing cadence on the same board',()=>{
+    const samples=['easy','normal','hard'].map(level=>{
+        const game=createGame(147,'sherman',level),enemy=game.enemies[0];
+        game.enemies=[enemy];game.allies.forEach(a=>{a.hp=0;});
+        Object.assign(game.player,{x:-14,z:7.8,hp:100});
+        Object.assign(enemy,{x:-22,z:7.8,angle:0,gun:Math.PI/2});
+        beginGame(game);stepGame(game);
+        const turn=Math.PI/2-enemy.gun,shots=[];
+        for(let i=1;i<22*60;i++){
+            stepGame(game);
+            if(enemy.fired===game.time)shots.push(game.time);
+        }
+        return {turn,first:shots[0],interval:shots[1]-shots[0]};
+    });
+    const [easy,normal,hard]=samples;
+    assert.ok(easy.turn<normal.turn && normal.turn<hard.turn);
+    assert.ok(easy.first>normal.first && normal.first>hard.first);
+    assert.ok(easy.interval>normal.interval && normal.interval>hard.interval);
+});
+test('switching a paused match rescales pending enemy timers and preserves the match',()=>{
+    const game=createGame(147);
+    assert.equal(game.difficulty,'hard');
+    assert.deepEqual(createGame(147,defaultRoster,'unknown'),game);
+    beginGame(game);advance(game,60);pauseGame(game);
+    const enemy=game.enemies[0];
+    enemy.cooldown=2;enemy.nextShotAt=game.time+3;
+    const before=structuredClone(game);
+    setDifficulty(game,'easy');
+    assert.ok(enemy.cooldown>2);
+    assert.ok(enemy.nextShotAt>game.time+3);
+    const paused=structuredClone(game);
+    stepGame(game);assert.deepEqual(game,paused);
+    assert.deepEqual(game.player,before.player);assert.deepEqual(game.allies,before.allies);
+    setDifficulty(game,'hard');
+    assert.ok(Math.abs(enemy.cooldown-2)<1e-9);
+    assert.ok(Math.abs(enemy.nextShotAt-game.time-3)<1e-9);
+});
+test('every drivable type keeps its faction, model, movement and muzzle on either side',()=>{
+    for(const [type,spec] of Object.entries(vehicles)){
+        const s=classicGame(991,type),p=s.player,other=s.allies[0];
+        assert.equal(p.type,type);assert.equal(p.maxHp,spec.armor);
+        assert.equal(new Set([p.type,other.type,...s.enemies.map(v=>v.type)]).size,other.type===type?3:4);
+        assert.equal(vehicles[other.type].faction,spec.faction);
+        assert.ok(s.enemies.every(v=>vehicles[v.type].faction!==spec.faction));
+        assert.ok(spec.faction!=='de'?p.x<-50&&other.x<-50:p.x>50&&other.x>50);
+        const tip=muzzle(p,townBoard);
+        assert.ok(Math.abs(tip.y-terrainHeight(p.x,p.z)-spec.tipZ)<1e-6);
+        assert.ok(Math.abs(tip.x-p.x-spec.mount*Math.cos(p.angle)-spec.tipX*Math.cos(p.gun))<1e-6);
+        beginGame(s);advance(s,12,()=>({drive:1}));assert.ok(Math.abs(p.travel-(12/60)*driveSpec.playerForward*spec.mobility)<1e-6);
+        p.hp=1;other.ammo=2;
+        s.shells.push({id:986,x:p.x,y:terrainHeight(p.x,p.z)+1,z:p.z,dx:0,dy:0,dz:0,player:false,friendly:false,age:0});
+        stepGame(s);assert.equal(s.player,other);assert.equal(s.player.ammo,2);
+        assert.equal(s.player.maxHp,vehicles[other.type].armor);
+    }
+});
+test('the German and US motor pools each rotate through three distinct pairs in single-vehicle 2v2 shorthand',()=>{
+    const dePairs=new Set(),usPairs=new Set(),partners=new Set();
+    for(let i=0;i<64;i++){
+        const seed=Math.imul(i,2654435761)>>>0;
+        const match=createGame(seed,'sherman'),enemyTypes=match.enemies.map(v=>v.type);
+        assert.equal(enemyTypes.length,2);
+        assert.equal(new Set(enemyTypes).size,2);
+        assert.deepEqual(createGame(seed,'sherman').enemies.map(v=>v.type),enemyTypes);
+        dePairs.add(enemyTypes.sort().join('/'));
+        const usOpps=createGame(seed,'tiger2').enemies.map(v=>v.type);
+        assert.equal(usOpps.length,2);
+        assert.equal(new Set(usOpps).size,2);
+        usPairs.add(usOpps.sort().join('/'));
+        partners.add(createGame(seed,'tiger2').allies[0].type);
+    }
+    assert.equal(dePairs.size,3);
+    assert.equal(usPairs.size,3);
+    assert.deepEqual(partners,new Set(['panzer4','tiger1']));
+});
+test('custom rosters support 1v1, 3v3, 6v6, asymmetric teams, faction swaps, mixed forces and lead selection',()=>{
+    for(const preset of Object.values(rosterPresets)){
+        const g=createGame(147,preset);
+        assert.equal(1+g.allies.length,preset.friendly.length);
+        assert.equal(g.enemies.length,preset.enemy.length);
+        assert.equal(g.initialFriends,preset.friendly.length);
+        assert.equal(g.initialEnemies,preset.enemy.length);
+    }
+    const swapped=normalizeRoster({friendlyFaction:'de',mixed:false,friendly:['tiger2','sherman'],enemy:['chaffee','tiger1'],playerIndex:1});
+    assert.equal(swapped.friendlyFaction,'de');
+    assert.deepEqual(swapped.friendly,['tiger2','panzer4']);
+    assert.deepEqual(swapped.enemy,['chaffee','sherman']);
+    assert.equal(swapped.playerIndex,1);
+
+    const mixed=createGame(77,{
+        friendlyFaction:'us',mixed:true,
+        friendly:['sherman','tiger2','chaffee','panzer4','tiger1','sherman'],
+        enemy:['tiger2','tiger1','sherman','chaffee','panzer4','tiger2'],
+        playerIndex:3
+    });
+    assert.equal(mixed.player.type,'panzer4');
+    assert.equal(mixed.allies.length,maxTeamSize-1);
+    assert.equal(mixed.enemies.length,maxTeamSize);
+    assert.equal(mixed.initialFriends,6);
+    assert.equal(mixed.initialEnemies,6);
+    assert.ok([mixed.player,...mixed.allies].every(v=>v.friendly));
+    assert.ok(mixed.enemies.every(v=>!v.friendly));
+});
+test('the Soviet motor pool fields both new types against Germany without moving the spawn envelope',()=>{
+    // Spawn clearance comes from the largest halfLength/halfWidth in the whole roster, so the new
+    // types must stay inside the Tiger II / Tiger I envelope or every existing opening would shift.
+    const specs=Object.values(vehicles);
+    assert.equal(Math.max(...specs.map(v=>v.halfLength)),3.08);
+    assert.equal(Math.max(...specs.map(v=>v.halfWidth)),1.65);
+    assert.deepEqual([vehicles.t34.faction,vehicles.kv1.faction,vehicles.t34.role,vehicles.kv1.role],['su','su','中型','重型']);
+    assert.equal(enemyFactionOf('su'),'de');assert.equal(enemyFactionOf('de'),'us');assert.equal(enemyFactionOf('us'),'de');
+
+    const g=createGame(20240607,defaultSuRoster);
+    assert.equal(g.roster.friendlyFaction,'su');
+    assert.deepEqual([g.player.type,...g.allies.map(v=>v.type)],['t34','t34','kv1']);
+    assert.ok([g.player,...g.allies].every(v=>vehicles[v.type].faction==='su' && v.x<-50));
+    assert.ok(g.enemies.every(v=>vehicles[v.type].faction==='de' && v.x>50));
+    assert.deepEqual(normalizeRoster({friendlyFaction:'su',mixed:false}),{...defaultSuRoster});
+    assert.deepEqual(rosterPresets.soviet3v3.friendly,defaultSuRoster.friendly);
+    assert.deepEqual(rosterPresets.soviet3v3.enemy,defaultSuRoster.enemy);
+
+    for(const type of ['t34','kv1']){
+        const a=createGame(991,type),b=createGame(991,type);
+        assert.deepEqual(a,b);
+        assert.equal(a.player.type,type);assert.equal(a.allies.length,1);
+        assert.ok(vehicles[a.allies[0].type].faction==='su' && a.allies[0].type!==type);
+        assert.equal(a.enemies.length,2);
+        assert.ok(a.enemies.every(v=>vehicles[v.type].faction==='de'));
+        assert.ok(a.player.x<-50 && a.allies[0].x<-50);
+        beginGame(a);advance(a,30,()=>({drive:1}));
+        assert.ok(a.player.travel>0);
+    }
+});
+test('the Italian motor pool fields the M15/42 against Germany without moving the spawn envelope',()=>{
+    // A fourth faction joins the battle: Italy starts on the same western side as the other
+    // allies and its opponent stays Germany, so the German, US and Soviet seeds stay untouched.
+    const specs=Object.values(vehicles);
+    assert.equal(Math.max(...specs.map(v=>v.halfLength)),3.08);
+    assert.equal(Math.max(...specs.map(v=>v.halfWidth)),1.65);
+    assert.equal(vehicles.m1542.faction,'it');
+    assert.equal(vehicles.kv2.faction,'su');
+    assert.equal(enemyFactionOf('it'),'de');
+    assert.equal(enemyFactionOf('su'),'de');
+
+    const g=createGame(20240608,defaultItRoster);
+    assert.equal(g.roster.friendlyFaction,'it');
+    assert.deepEqual([g.player.type,...g.allies.map(v=>v.type)],['m1542','m1542','m1542']);
+    assert.ok([g.player,...g.allies].every(v=>vehicles[v.type].faction==='it' && v.x<-50));
+    assert.ok(g.enemies.every(v=>vehicles[v.type].faction==='de' && v.x>50));
+    assert.deepEqual(normalizeRoster({friendlyFaction:'it',mixed:false}),{...defaultItRoster});
+    assert.deepEqual(rosterPresets.italian3v3.friendly,defaultItRoster.friendly);
+    assert.deepEqual(rosterPresets.italian3v3.enemy,defaultItRoster.enemy);
+
+    // The single-vehicle shorthand keeps every side inside its own faction.
+    const solo=createGame(991,'m1542');
+    assert.equal(solo.player.type,'m1542');
+    assert.equal(solo.allies.length,1);
+    assert.ok(vehicles[solo.allies[0].type].faction==='it');
+    assert.ok(solo.enemies.every(v=>vehicles[v.type].faction==='de'));
+    assert.ok(solo.player.x<-50 && solo.allies[0].x<-50);
+
+    // The Soviet pool keeps its old opening and only adds the KV-2 to the roster picker.
+    const su=createGame(20240607,defaultSuRoster);
+    assert.deepEqual([su.player.type,...su.allies.map(v=>v.type)],['t34','t34','kv1']);
+    assert.deepEqual(su.enemies.map(v=>v.type),['panzer4','panzer4','tiger1']);
+    assert.deepEqual(normalizeRoster({friendlyFaction:'su',mixed:false}),{...defaultSuRoster});
+});
+test('held fire consumes the rack and waits for each cooldown and the full refill',()=>{
+    const s=createGame(147);beginGame(s);
+    const p=s.player, shots=[],ready=[];
+    for(let frame=0;frame<500 && shots.length<=readyRack.capacity;frame++){
+        stepGame(s,{fire:true,yaw:p.gun,pitch:.25});
+        for(const e of s.events.filter(e=>e.team)){
+            if(e.kind==='loaded')ready.push(frame);
+            if(e.kind==='fire' && e.playerShot)shots.push([frame,p.ammo,p.refilling]);
+        }
+        s.events.length=0;
+        if(p.refilling)assert.equal(p.ammo,0);
+    }
+    const delay=Math.round(60*readyRack.shotDelay), refill=Math.round(60*readyRack.refillTime);
+    assert.deepEqual(shots,[[0,3,false],[delay,2,false],[2*delay,1,false],[3*delay,0,true],[3*delay+refill,3,false]]);
+    assert.deepEqual(ready,shots.slice(1).map(([frame])=>frame));
+});
+test('an early refill blocks fire, freezes while paused and restores rounds only on completion',()=>{
+    const s=createGame(147);beginGame(s);const p=s.player;
+    stepGame(s,{reload:true});assert.equal(p.cooldown,0);
+    stepGame(s,{fire:true});stepGame(s,{reload:true,fire:true});
+    assert.deepEqual([p.ammo,p.refilling,p.cooldown],[3,true,readyRack.refillTime]);
+    const fired=p.fired;
+    advance(s,45,()=>({reload:true,fire:true}));
+    const remaining=p.cooldown;
+    pauseGame(s);for(let i=0;i<240;i++)stepGame(s,{fire:true});
+    assert.equal(p.cooldown,remaining);assert.equal(p.ammo,3);
+    pauseGame(s);advance(s,Math.round(remaining*60)-1,()=>({fire:true}));
+    assert.equal(p.fired,fired);assert.equal(p.ammo,3);
+    stepGame(s,{});assert.equal(p.ammo,readyRack.capacity);assert.equal(p.cooldown,0);
+    assert.equal(s.events.filter(e=>e.kind==='loaded').length,1);
+    stepGame(s,{fire:true});assert.equal(p.ammo,3);
+    const fresh=createGame(147).player;
+    assert.deepEqual([fresh.ammo,fresh.cooldown,fresh.refilling],[readyRack.capacity,0,false]);
+});
+test('driving is hull relative, reverse retraces the road, and pause freezes the scene',()=>{
+    const s=createGame(147,'sherman');beginGame(s);
+    const p=s.player,x=p.x,z=p.z;
+    advance(s,60,()=>({drive:1}));
+    assert.ok(Math.hypot(p.x-x,p.z-z)>8.6);
+    advance(s,96,()=>({drive:-1}));
+    assert.ok(Math.hypot(p.x-x,p.z-z)<.05);
+    const yaw=p.gun;
+    advance(s,32,()=>({steer:1,yaw}));
+    assert.ok(Math.abs(p.angle-yaw)>.5);assert.equal(p.gun,yaw);
+    pauseGame(s);const frozen=JSON.stringify(s);
+    stepGame(s,{drive:1,fire:true});assert.equal(JSON.stringify(s),frozen);
+});
+test('each belt throws dust from its trailing end in forward, reverse and pivot motion',()=>{
+    const v=createGame(147,'sherman').player;
+    v.angle=0;v.z=roadZ(v.x,false);
+    function sample(offset,speed,turnSpeed){
+        const track={offset,distance:.61,sequence:0};
+        return sampleTrackDust(track,{...v,speed,turnSpeed},1/60,2);
+    }
+    for(const side of [-1,1]){
+        const offset=side*1.2;
+        const forward=sample(offset,5.5,0),reverse=sample(offset,-3.4,0),pivot=sample(offset,0,1.22);
+        assert.ok(forward.x<v.x && reverse.x>v.x);
+        assert.equal(Math.sign(forward.z-v.z),side);
+        assert.equal(Math.sign(pivot.x-v.x),side);
+        assert.equal(sample(offset,0,0),undefined);
+        assert.equal(sample(offset,1.22*offset,1.22),undefined);
+    }
+    const road=sample(1.2,5.5,0);
+    v.z=17;
+    const meadow=sample(1.2,5.5,0);
+    assert.ok(meadow.strength<road.strength && meadow.life<road.life);
+    assert.equal(meadow.y,terrainHeight(meadow.x,meadow.z)+.20);
+});
+test('cover takes a low shot while a high shot passes over the same brick stack',()=>{
+    function fire(pitch){
+        const s=createGame(147,'sherman');beginGame(s);
+        const brick=s.bricks[0],p=s.player;
+        p.x=brick.x-8.8;p.z=brick.z;p.angle=p.gun=0;
+        advance(s,24,()=>({pitch,fire:true}));return brick.hp;
+    }
+    assert.equal(fire(-.145),1);assert.equal(fire(.09),2);
+});
+test('a flying shot resolves once, with armor, score and wreck pose at contact',()=>{
+    const s=classicGame(147,'sherman');beginGame(s);
+    const enemy=s.enemies[0],events=[];
+    Object.assign(s.player,{x:-36,z:7.8,angle:0,gun:0});
+    Object.assign(enemy,{x:-8,z:7.8,angle:0,gun:0,hp:3,maxHp:3,targetId:s.player.id,nextRoute:100});
+    s.allies[0].x=-85;s.allies[0].z=40;
+    for(let i=0;i<180 && !s.defeated;i++){
+        const hp=enemy.hp;
+        stepGame(s,{fire:true,pitch:-.025});
+        const hits=s.events.filter(e=>e.targetId===enemy.id && (e.kind==='hit'||e.kind==='wreck'));
+        assert.equal(hp-enemy.hp,hits.reduce((sum,e)=>sum+e.damage,0));
+        if(enemy.hp>0)assert.equal(s.score,0);
+        events.push(...s.events);s.events.length=0;
+    }
+    const impacts=events.filter(e=>e.targetId===enemy.id);
+    assert.deepEqual(impacts.map(e=>[e.kind,e.hp,e.team]),[['hit',1.5,true],['wreck',0,true]]);
+    for(const e of impacts){
+        const shot=events.find(f=>f.kind==='fire' && f.shotId===e.shotId);
+        assert.ok(e.time-shot.time>.12);
+        assert.ok(!s.shells.some(b=>b.id===e.shotId));
+    }
+    assert.equal(s.score,150);assert.equal(s.wrecks[0].x,enemy.x);
+    const wreck=s.wrecks[0];
+    s.shells.push({id:987,x:wreck.x-.3,y:terrainHeight(wreck.x,wreck.z)+1.6,z:wreck.z,
+        dx:1,dy:0,dz:0,player:true,friendly:true,age:0});
+    stepGame(s,{});
+    assert.equal(s.events.find(e=>e.shotId===987).kind,'glance');
+    assert.equal(s.score,150);
+    advance(s,305);
+    assert.equal(s.wrecks.length,0);
+});
+test('soil, brick and house contacts produce their own single impact and scoring',()=>{
+    const s=createGame(147,'sherman');beginGame(s);
+    const brick=s.bricks[0];
+    function contact(x,z,height,player=true){
+        const id=s.id++;
+        s.shells.push({id,x,y:terrainHeight(x,z)+height,z,dx:0,dy:-1,dz:0,player,friendly:player,age:0});
+        stepGame(s,{});
+        const events=s.events.filter(e=>e.shotId===id);
+        assert.equal(events.length,1);
+        assert.equal(s.shells.some(b=>b.id===id),false);
+        return events[0];
+    }
+    assert.equal(contact(s.player.x,s.player.z,.11).kind,'earth');
+    assert.equal(contact(brick.x,brick.z,1.12).hp,1);
+    assert.equal(s.score,0);
+    const rubble=contact(brick.x,brick.z,.65);
+    assert.deepEqual([rubble.kind,rubble.hp,s.score],['brick',0,10]);
+    assert.equal(contact(BASE.x,BASE.z,1.5).kind,'stone');
+    assert.equal(contact(BASE.x,BASE.z,1.5,false).kind,'stone');
+    assert.equal(s.score,10);assert.equal(s.player.hp,s.player.maxHp);
+});
+
+function armorShot(seed,approach,{zone='hull',incoming=false,angle=.64,drop=0}={}){
+    const s=classicGame(seed,'sherman');beginGame(s);
+    const target=incoming?s.player:s.enemies[0],spec=vehicles[target.type];
+    Object.assign(target,{x:-30,z:7.8,angle,hp:.5});
+    Object.assign(s.allies[0],{x:-85,z:40});
+    if(!incoming)Object.assign(s.player,{x:-40,z:7.8});
+    const c=Math.cos(angle),a=Math.sin(angle);
+    const dy=zone==='roof'?-approach:drop,dw=zone==='roof'?0:approach;
+    const du=Math.sqrt(Math.max(0,1-dw*dw-dy*dy));
+    const width=zone==='roof'?0:zone==='turret'?spec.halfWidth+.08:spec.halfWidth+.14;
+    const height=zone==='roof'?spec.top:zone==='turret'?(spec.upperHull+spec.top)/2:1.12;
+    const dx=c*du-a*dw,dz=a*du+c*dw;
+    const x=target.x+a*width,y=terrainHeight(target.x,target.z)+height,z=target.z-c*width;
+    const shell={id:987,x:x-.16*dx,y:y-.16*dy,z:z-.16*dz,dx,dy,dz,
+        player:!incoming,friendly:!incoming,age:0,visible:true};
+    s.shells.push(shell);stepGame(s);
+    return {s,shell,target,event:s.events.find(e=>e.shotId===shell.id),x,y,z};
+}
+
+test('arcade ricochet chance rises at grazing angles for both teams and each contact surface',()=>{
+    for(const incoming of [true,false])for(const zone of ['hull','turret','roof']){
+        const counts=[];
+        for(const approach of [1,.43,.12]){
+            let bounces=0;
+            for(let i=0;i<40;i++){
+                const seed=Math.imul(i,2654435761)>>>0;
+                const {s,shell,target,event,x,y,z}=armorShot(seed,approach,{zone,incoming});
+                assert.equal(event.targetId,target.id);
+                assert.ok(Math.hypot(event.x-x,event.y-y,event.z-z)<1e-6);
+                if(event.kind==='ricochet'){
+                    assert.equal(event.damage,0);
+                    bounces++;assert.equal(target.hp,.5);assert.equal(target.hit,-10);
+                    assert.equal(s.wrecks.length,0);assert.equal(s.defeated,0);assert.equal(s.score,0);
+                    assert.ok(s.shells.includes(shell));assert.equal(shell.bouncedOff,target.id);
+                    const outward=zone==='roof'?shell.dy:shell.dx*Math.sin(target.angle)-shell.dz*Math.cos(target.angle);
+                    assert.ok(Math.abs(outward-approach)<1e-6);
+                }else if(event.kind==='nonpen'){
+                    assert.equal(event.damage,0);
+                    assert.equal(target.hp,.5);assert.equal(target.hit,-10);
+                    assert.ok(!s.shells.includes(shell));
+                }else{
+                    assert.equal(event.kind,'wreck');assert.equal(event.damage,.5);
+                    assert.equal(target.hp,0);assert.ok(!s.shells.includes(shell));
+                }
+            }
+            counts.push(bounces);
+        }
+        assert.equal(counts[0],0);assert.ok(counts[1]>0 && counts[1]<counts[2] && counts[2]<40);
+    }
+});
+test('armor damage follows the contacted face of each independently turned hull and turret',()=>{
+    for(const type of Object.keys(vehicles)){
+        const spec=vehicles[type];
+        function fireUntilPen({u=0,w=0,h,nx=0,ny=0,nz=0},hp=spec.armor){
+            for(let attempt=0;attempt<40;attempt++){
+                const seed=(147+attempt*7919)>>>0;
+                const s=classicGame(seed,type);beginGame(s);
+                const p=s.player,yaw=.71,c=Math.cos(yaw),a=Math.sin(yaw);
+                Object.assign(p,{x:-30,z:7.8,angle:yaw,gun:yaw+Math.PI/2,hp});
+                Object.assign(s.allies[0],{x:-85,z:40});
+                const x=p.x+c*u-a*w,z=p.z+a*u+c*w,y=terrainHeight(p.x,p.z)+h;
+                const ox=c*nx-a*nz,oz=a*nx+c*nz,gap=.01;
+                s.shells.push({id:987,x:x+ox*gap,y:y+ny*gap,z:z+oz*gap,dx:-ox,dy:-ny,dz:-oz,
+                    friendly:false,player:false,shooterType:'tiger2',traveled:0,age:0});
+                stepGame(s);
+                const e=s.events.find(e=>e.shotId===987);
+                assert.equal(e.hp,p.hp);assert.equal(e.damage,hp-p.hp);assert.ok(e.targetPlayer);
+                if(e.kind==='nonpen'||e.kind==='ricochet'){
+                    assert.equal(e.damage,0);assert.equal(p.hp,hp);
+                    continue;
+                }
+                return e;
+            }
+            assert.fail(`Expected penetration on ${type}`);
+        }
+        const length=spec.halfLength+.17,width=spec.halfWidth+.14,r=spec.halfWidth+.08;
+        const h=(spec.upperHull+spec.top)/2;
+        // A hull hit is measured just above the tracks band, so a deep hull (the Italian M15/42)
+        // is struck at its own height instead of a fixed metre above the ground.
+        const sideH=spec.upperHull*.62;
+        for(const [part,face,damage,ray] of [
+            ['hull','front',.5,{u:length,h:sideH,nx:1}],['hull','rear',1.5,{u:-length,h:sideH,nx:-1}],
+            ['hull','right',1,{w:width,h:sideH,nz:1}],['hull','left',1,{w:-width,h:sideH,nz:-1}],
+            ['hull','top',1.5,{u:length-.3,h:spec.upperHull,ny:1}],['hull','bottom',1.5,{h:.06,ny:-1}],
+            ['turret','front',.5,{w:r,h,nz:1}],['turret','rear',1.5,{w:-r,h,nz:-1}],
+            ['turret','left',1,{u:r,h,nx:1}],['turret','right',1,{u:-r,h,nx:-1}],
+            ['turret','top',1.5,{h:spec.top,ny:1}]
+        ]){
+            const e=fireUntilPen(ray);assert.deepEqual([e.part,e.face,e.damage],[part,face,damage]);
+        }
+        const last=fireUntilPen({w:width,h:sideH,nz:1},.5);
+        assert.deepEqual([last.kind,last.damage,last.hp],['wreck',.5,0]);
+    }
+});
+test('a deflected shot survives pause and continues to a single ground impact on the same timeline',()=>{
+    const opts={incoming:true,angle:0,drop:-.24};
+    let seed=0;
+    while(seed<20 && armorShot(seed,.14,opts).event.kind!=='ricochet')seed++;
+    assert.ok(seed<20);
+    const {s,shell,target}=armorShot(seed,.14,opts);
+    const replay=armorShot(seed,.14,opts).s;
+    pauseGame(s);const frozen=structuredClone(s);stepGame(s,{fire:true});assert.deepEqual(s,frozen);pauseGame(s);
+    for(let i=0;i<50 && s.shells.includes(shell);i++){stepGame(s);stepGame(replay);}
+    assert.deepEqual(s,replay);
+    assert.deepEqual(s.events.filter(e=>e.shotId===shell.id).map(e=>e.kind),['ricochet','earth']);
+    assert.equal(target.hp,.5);assert.equal(s.score,0);
+});
+test('the cider house remains solid and the 200x140 m town avenues and boulevards are drivable by Tiger II',()=>{
+    const s=classicGame(147,'tiger2');beginGame(s);const p=s.player;
+    p.x=BASE.x;p.z=BASE.z+6.1;p.angle=p.gun=-Math.PI/2;
+    advance(s,100,()=>({drive:1}));assert.ok(p.z>BASE.z+3.8);
+    assert.deepEqual(fieldBounds,{x:100,z:70});
+    assert.equal(inField(100.1,0),false);
+    assert.equal(inField(0,70.1),false);
+    // North Ring Ave (z=-42), West/East Staging Boulevards (x=+-78), and West/East Town Streets (x=-42/+46)
+    for(const sign of [-1,1]){
+        const boulev=classicGame(147,'tiger2');beginGame(boulev);
+        boulev.enemies.forEach(e=>{e.x=-90;e.z=-60;});
+        boulev.allies.forEach(a=>{a.x=90;a.z=-60;});
+        const d=boulev.player;
+        d.x=sign*78;d.z=40;d.angle=-Math.PI/2;
+        advance(boulev,1200,()=>({drive:d.z>-42?1:0}));
+        assert.ok(d.z<-30 && roadCover(sign*78,0)>.8);
+    }
+    const northAve=classicGame(147,'tiger2');beginGame(northAve);
+    northAve.enemies.forEach(e=>{e.x=-90;e.z=60;});
+    northAve.allies.forEach(a=>{a.x=90;a.z=60;});
+    Object.assign(northAve.player,{x:-70,z:-42,angle:0,gun:0});
+    advance(northAve,2400,()=>({drive:1}));
+    assert.ok(northAve.player.x>60 && roadCover(0,-42)>.8);
+});
+test('custom squads fight a team elimination match with no respawns',()=>{
+    const s=classicGame(147,{friendlyFaction:'us',mixed:false,friendly:['sherman','chaffee'],enemy:['panzer4','panzer4'],playerIndex:0});beginGame(s);
+    assert.equal(new Set([s.player.id,s.allies[0].id,...s.enemies.map(e=>e.id)]).size,4);
+    assert.ok(s.allies[0].friendly && !s.allies[0].player && s.enemies.every(e=>!e.friendly));
+    advance(s,240*60,({player:p,enemies})=>{
+        const target=enemies.slice().sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];
+        if(!target)return {};
+        const yaw=Math.atan2(target.z-p.z,target.x-p.x);
+        const range=Math.max(1,Math.hypot(target.x-p.x,target.z-p.z)-3.5);
+        const flightT=range/ballisticSpec.friendlySpeed;
+        const drop=.5*ballisticSpec.friendlyGravity*flightT*flightT;
+        const pitch=Math.atan2(terrainHeight(target.x,target.z)+1.55+drop-muzzle(p,townBoard).y,range);
+        return {yaw,pitch,fire:Math.cos(p.gun-yaw)>.998};
+    });
+    assert.equal(s.mode,'won');assert.equal(s.enemies.length,0);assert.equal(s.defeated,2);
+    const idle=classicGame(147,'sherman');beginGame(idle);advance(idle,240*60);
+    assert.equal(idle.mode,'lost');assert.equal(idle.player.hp,0);assert.equal(idle.allies[0].hp,0);
+});
+test('all computer tanks move and fire in 4v4, and an allied kill leaves remaining enemies in play',()=>{
+    const s=classicGame(12,rosterPresets.company4v4);beginGame(s);
+    const allies=[...s.allies],foes=[...s.enemies],fired=new Set();
+    for(let i=0;i<60*45 && s.mode==='playing';i++){
+        stepGame(s);
+        for(const v of [...allies,...foes])if(v.fired>=0)fired.add(v.id);
+        s.events.length=0;
+    }
+    assert.ok(fired.size>=4);
+    assert.ok([...allies,...foes].every(v=>v.travel>5));
+    const duel=classicGame(147,'sherman');beginGame(duel);const target=duel.enemies[0];
+    target.hp=1;
+    duel.shells.push({id:987,x:target.x,y:terrainHeight(target.x,target.z)+1.3,z:target.z,
+        dx:0,dy:0,dz:0,player:false,friendly:true,age:0});
+    stepGame(duel);
+    assert.equal(duel.mode,'playing');assert.equal(duel.enemies.length,1);
+    assert.equal(duel.score,0);assert.equal(duel.defeated,1);
+});
+test('a driver searches the last visible position behind the cider house and resumes from a snapshot',()=>{
+    const s=createGame(147,'sherman');beginGame(s);
+    s.allies.forEach(a=>{a.hp=0;});
+    const [driver]=s.enemies;
+    s.enemies=[driver];
+    Object.assign(driver,{x:-22,z:7.8,angle:0,gun:0});
+    Object.assign(s.player,{x:-14,z:7.8});
+    stepGame(s);
+    assert.equal(driver.ai.mode,'engage');
+    const sight={...driver.ai.lastSeen};
+    assert.equal(sight.x,s.player.x);assert.equal(sight.z,s.player.z);
+    // Still in range, but the cider house now interrupts the sight line.
+    Object.assign(s.player,{x:7,z:-6});
+    advance(s,20);
+    assert.equal(driver.ai.mode,'search');assert.deepEqual(driver.ai.lastSeen,sight);
+    assert.ok(driver.x>-22 && driver.x<sight.x);
+    const resumed=structuredClone(s);
+    pauseGame(s);
+    const frozen=structuredClone(s);
+    for(let i=0;i<60;i++)stepGame(s);
+    assert.deepEqual(s,frozen);pauseGame(s);
+    for(const game of [s,resumed]){
+        Object.assign(game.player,{x:92,z:-60});
+        advance(game,400);
+        const bot=game.enemies[0];
+        assert.equal(bot.ai.mode,'patrol');assert.equal(bot.ai.lastSeen,null);
+        assert.equal(bot.fired,-10);
+        Object.assign(game.player,{x:-14,z:7.8});
+        stepGame(game);
+        assert.equal(bot.ai.mode,'engage');
+        assert.ok(bot.ai.lastSeen.time>sight.time);
+    }
+    assert.deepEqual(s,resumed);
+});
+test('a driver reaches a separate parking point beside stationary human or multiple AI teammates',()=>{
+    for(const humanMate of [false,true]){
+        const s=createGame(147,'sherman');beginGame(s);
+        const [first,second]=s.enemies;
+        const parked=humanMate?s.player:first,moving=humanMate?s.allies[0]:second,opponent=humanMate?first:s.player;
+        if(humanMate)s.enemies=[first];else s.allies.forEach(a=>{a.hp=0;});
+        for(const [v,x] of [[parked,-22],[moving,-28],[opponent,-14]]){
+            Object.assign(v,{x,z:7.8,angle:0,gun:0,nextShotAt:999});
+        }
+        stepGame(s);
+        const berth={...moving.ai.parking};
+        assert.equal(moving.ai.mode,'engage');
+        assert.ok(Math.hypot(berth.x-parked.x,berth.z-parked.z)>=10);
+        const replay=structuredClone(s);
+        advance(s,480);advance(replay,480);
+        assert.deepEqual(s,replay);
+        assert.deepEqual(moving.ai.parking,berth);
+        assert.ok(Math.hypot(moving.x-berth.x,moving.z-berth.z)<=1.25);
+        assert.ok(moving.travel>3 && moving.speed===0);
+        assert.equal(parked.x,-22);
+    }
+});
+test('seeded 6v6 starts vary on both sides with safe pairwise spacing and clear runways',()=>{
+    const friends=new Set(),foes=new Set();
+    const fullSix={friendlyFaction:'us',mixed:false,friendly:Array(6).fill('sherman'),enemy:Array(6).fill('tiger2'),playerIndex:0};
+    for(let i=0;i<128;i++){
+        const seed=Math.imul(i,2654435761)>>>0,state=createGame(seed,fullSix);
+        const teamF=[state.player,...state.allies],teamE=state.enemies;
+        assert.equal(teamF.length,6);assert.equal(teamE.length,6);
+        for(const [group,bucket] of [[teamF,friends],[teamE,foes]]){
+            for(let j=0;j<group.length;j++){
+                for(let k=j+1;k<group.length;k++){
+                    assert.ok(Math.hypot(group[j].x-group[k].x,group[j].z-group[k].z)>=6.8);
+                }
+                const v=group[j],c=Math.cos(v.angle),a=Math.sin(v.angle);
+                assert.ok(v.friendly?v.x<-55&&c>.9:v.x>55&&c<-.9);
+                for(const forward of [-2.8,0,2.8,4])for(const side of [-1.4,0,1.4]){
+                    const x=v.x+c*forward-a*side,z=v.z+a*forward+c*side;
+                    assert.ok(inField(x,z) && coverHeight(x,z)<=.40 && !brickAt(state,x,z));
+                }
+            }
+            bucket.add(group.map(v=>v.x.toFixed(1)+','+v.z.toFixed(1)).join('|'));
+        }
+    }
+    assert.ok(friends.size>32 && foes.size>32);
+    assert.deepEqual(createGame(0,defaultRoster),createGame(0,defaultRoster));
+});
+test('town map footprints contain landmarks, solid buildings and shelled ruins with gaps',()=>{
+    assert.ok(orchardBuildings.length>=25);
+    assert.ok(townPlaza && townPlaza.length===4);
+    assert.deepEqual(townLandmarks.map(l=>l.name),['酒坊','中心广场','教堂']);
+    for(const [x,z,w,d,yaw,ruined,kind] of orchardBuildings){
+        const samples=[];
+        for(let u=-w/2;u<=w/2;u+=.32)for(let v=-d/2;v<=d/2;v+=.32){
+            samples.push(coverHeight(x+u*Math.cos(yaw)-v*Math.sin(yaw),z+u*Math.sin(yaw)+v*Math.cos(yaw)));
+        }
+        assert.ok(Math.max(...samples)>1.7);
+        if(ruined)assert.ok(Math.min(...samples)<.4);
+        else if(kind!=='monument')assert.ok(coverHeight(x,z)>3);
+    }
+});
+test('sequential handover passes control across multiple surviving allies and 1vN ends immediately on loss',()=>{
+    const s=classicGame(147,rosterPresets.town3v3);beginGame(s);
+    const first=s.player,second=s.allies[0],third=s.allies[1];
+    first.hp=1;second.hp=1;second.ammo=2;second.cooldown=.8;third.ammo=3;
+    function shell(v,id){
+        s.shells.push({id,x:v.x,y:terrainHeight(v.x,v.z)+1.6,z:v.z,dx:1,dy:0,dz:0,player:false,friendly:false,age:0});
+    }
+    shell(first,988);stepGame(s);
+    assert.equal(s.player,second);assert.ok(second.player && !first.player);
+    assert.equal(second.ai,undefined);assert.equal(s.mode,'playing');
+    assert.equal(second.ammo,2);assert.ok(second.cooldown>0);
+    assert.equal(s.events.filter(e=>e.kind==='handover').length,1);
+
+    shell(second,989);stepGame(s);
+    assert.equal(s.player,third);assert.equal(s.mode,'playing');assert.equal(third.ammo,3);
+    assert.equal(s.events.filter(e=>e.kind==='handover').length,2);
+
+    const frozen=structuredClone(s);pauseGame(s);stepGame(s,{fire:true});pauseGame(s);
+    assert.deepEqual(s,frozen);
+
+    const solo=classicGame(147,rosterPresets.soloKing1v4);beginGame(solo);
+    solo.player.hp=1;
+    solo.shells.push({id:990,x:solo.player.x,y:terrainHeight(solo.player.x,solo.player.z)+1.6,z:solo.player.z,
+        dx:0,dy:0,dz:0,player:false,friendly:false,age:0});
+    stepGame(solo);
+    assert.equal(solo.mode,'lost');
+});
+test('aimPoint and solveGunAngles align sight line while long-range shells require ballistic elevation',()=>{
+    function setupRange(dist,startX=-48){
+        const s=createGame(147,'sherman');beginGame(s);
+        s.allies.forEach(a=>{a.hp=0;a.x=-90;a.z=60;});
+        const enemy=s.enemies[0];s.enemies=[enemy];
+        Object.assign(s.player,{x:startX,z:-42,angle:.22,gun:0,pitch:0,bloom:aimBloomSpec.base});
+        Object.assign(enemy,{x:startX+dist,z:-42,angle:Math.PI,hp:10,maxHp:10,nextShotAt:999});
+        const eye={x:s.player.x-9,y:terrainHeight(s.player.x,s.player.z)+5.2,z:s.player.z};
+        const targetPos={x:enemy.x,y:terrainHeight(enemy.x,enemy.z)+1.55,z:enemy.z};
+        const dir={x:targetPos.x-eye.x,y:targetPos.y-eye.y,z:targetPos.z-eye.z};
+        const camHit=traceAimRay(s,eye,dir,s.player,220,10);
+        assert.equal(camHit.target,'enemy');assert.equal(camHit.hitUnit.id,enemy.id);
+        const solved=solveGunAngles(s,s.player,camHit);
+        s.player.gun=solved.yaw;s.player.pitch=solved.pitch;
+        const barrelHit=aimPoint(s,s.player,220);
+        assert.equal(barrelHit.target,'enemy');assert.equal(barrelHit.hitUnit.id,enemy.id);
+        return {s,enemy,solved,targetPos};
+    }
+    function fireAndCollect(s,yaw,pitch){
+        const events=[];
+        for(let i=0;i<240;i++){
+            stepGame(s,{yaw,pitch,fire:i===0});
+            events.push(...s.events);s.events.length=0;
+            if(i>0 && !s.shells.length)break;
+        }
+        return events;
+    }
+    // Flat trajectory hits directly along sight line at short and mid street ranges (14 m, 45 m, 75 m)
+    for(const dist of [14,45,75]){
+        const {s,enemy,solved}=setupRange(dist);
+        const events=fireAndCollect(s,solved.yaw,solved.pitch);
+        const hit=events.find(e=>e.targetId===enemy.id);
+        assert.ok(hit && (hit.kind==='hit'||hit.kind==='ricochet'||hit.kind==='nonpen'),`flat aim should hit at ${dist} m`);
+    }
+    // At cross-town range (140 m), aiming flat drops short into the ground, while elevating by 0.5*g*t^2 hits
+    {
+        const flat=setupRange(140,-70);
+        const flatEvents=fireAndCollect(flat.s,flat.solved.yaw,flat.solved.pitch);
+        assert.equal(flatEvents.find(e=>e.targetId===flat.enemy.id),undefined);
+        const groundHit=flatEvents.find(e=>e.kind==='earth');
+        assert.ok(groundHit && groundHit.x<flat.enemy.x);
+
+        const high=setupRange(140,-70);
+        const flightT=(140-vehicles.sherman.tipX)/ballisticSpec.friendlySpeed;
+        const drop=.5*ballisticSpec.friendlyGravity*flightT*flightT;
+        const elevated=solveGunAngles(high.s,high.s.player,{...high.targetPos,y:high.targetPos.y+drop});
+        const highEvents=fireAndCollect(high.s,elevated.yaw,elevated.pitch);
+        const hit=highEvents.find(e=>e.targetId===high.enemy.id);
+        assert.ok(hit && (hit.kind==='hit'||hit.kind==='ricochet'||hit.kind==='nonpen'));
+    }
+    // Brick / building cover interrupts aimPoint accurately
+    const s=createGame(147,'sherman');beginGame(s);
+    const brick=s.bricks[0];
+    Object.assign(s.player,{x:brick.x-10,z:brick.z,angle:0,gun:0,pitch:-.06});
+    const blocked=aimPoint(s,s.player,220);
+    assert.equal(blocked.target,'cover');
+    assert.ok(blocked.distance<12);
+});
+test('fired shells drop noticeably under gravity at 60–90 m compared to a straight line',()=>{
+    const s=createGame(147,'sherman');beginGame(s);
+    s.allies.forEach(a=>{a.hp=0;a.x=-90;a.z=60;});
+    s.enemies.forEach(e=>{e.x=90;e.z=60;e.nextShotAt=999;});
+    Object.assign(s.player,{x:-48,z:-42,angle:0,gun:0,pitch:.05,bloom:aimBloomSpec.base});
+    stepGame(s,{yaw:0,pitch:.05,fire:true});
+    const shell=s.shells[0];
+    assert.ok(shell && shell.ballistic);
+    const x0=shell.x,y0=shell.y,z0=shell.z,dy0=shell.dy,horiz0=Math.hypot(shell.dx,shell.dz);
+    let measured=null;
+    for(let i=0;i<120 && s.shells.includes(shell);i++){
+        stepGame(s,{yaw:0,pitch:.05});
+        const horiz=Math.hypot(shell.x-x0,shell.z-z0);
+        if(horiz>=72){
+            const yStraight=y0+(dy0/horiz0)*horiz;
+            measured={horiz,t:shell.age,drop:yStraight-shell.y,dy:shell.dy};
+            break;
+        }
+    }
+    assert.ok(measured,'shell should travel past 72 m over North Ring Ave');
+    const expected=.5*ballisticSpec.friendlyGravity*measured.t*measured.t;
+    assert.ok(measured.drop>.45 && measured.drop<1.1 && Math.abs(measured.drop-expected)<.15);
+    assert.ok(measured.dy<dy0);
+});
+test('firing triggers physical hull recoil kickback and spikes bloom, which settles when stationary',()=>{
+    const run=type=>{
+        const s=createGame(147,type);beginGame(s);
+        s.allies.forEach(a=>{a.hp=0;a.x=-90;a.z=60;});
+        s.enemies.forEach(e=>{e.x=90;e.z=60;e.nextShotAt=999;});
+        const p=s.player;
+        Object.assign(p,{x:-48,z:-42,angle:0,gun:0,pitch:0,bloom:aimBloomSpec.base});
+        const x0=p.x;
+        stepGame(s,{yaw:0,pitch:0,fire:true});
+        const afterFire={recoilVel:p.recoilVel,bloom:p.bloom};
+        advance(s,35,()=>({yaw:0,pitch:0}));
+        const shifted=x0-p.x,recoilAfterHalfSec=p.recoilVel;
+        advance(s,55,()=>({yaw:0,pitch:0}));
+        return {afterFire,shifted,recoilAfterHalfSec,settledBloom:p.bloom,finalRecoil:p.recoilVel};
+    };
+    const sherman=run('sherman'),tiger2=run('tiger2');
+    assert.ok(sherman.afterFire.recoilVel>1.0);
+    assert.ok(tiger2.afterFire.recoilVel>sherman.afterFire.recoilVel);
+    assert.ok(sherman.afterFire.bloom>aimBloomSpec.base+.03);
+    assert.ok(sherman.shifted>.12 && sherman.shifted<.35);
+    assert.ok(tiger2.shifted>sherman.shifted);
+    assert.ok(sherman.recoilAfterHalfSec<.05 && sherman.finalRecoil===0);
+    assert.ok(Math.abs(sherman.settledBloom-aimBloomSpec.base)<1e-6);
+});
+test('moving and turning increases bloom and produces wider shot dispersion than holding still',()=>{
+    function sampleDispersion(moving){
+        let totalAngle=0,bloomSum=0;
+        const count=30;
+        for(let i=0;i<count;i++){
+            const seed=Math.imul(i+1,2654435761)>>>0;
+            const s=createGame(seed,'sherman');beginGame(s);
+            s.allies.forEach(a=>{a.hp=0;a.x=-90;a.z=60;});
+            s.enemies.forEach(e=>{e.x=90;e.z=60;e.nextShotAt=999;});
+            const p=s.player;
+            Object.assign(p,{x:-48,z:-42,angle:0,gun:0,pitch:.03,bloom:aimBloomSpec.base});
+            if(moving){
+                advance(s,40,({player:v})=>({drive:1,steer:1,yaw:v.gun+.6,pitch:.03}));
+            }else{
+                advance(s,20,()=>({yaw:0,pitch:.03}));
+            }
+            const preBloom=p.bloom;
+            const aimYaw=moving?p.gun+.6:0;
+            stepGame(s,{drive:moving?1:0,steer:moving?1:0,yaw:aimYaw,pitch:.03,fire:true});
+            bloomSum+=preBloom;
+            const shell=s.shells[0];
+            assert.ok(shell);
+            const gx=Math.cos(p.gun)*Math.cos(p.pitch),gy=Math.sin(p.pitch),gz=Math.sin(p.gun)*Math.cos(p.pitch);
+            const dot=Math.min(1,Math.max(-1,shell.dx*gx+shell.dy*gy+shell.dz*gz));
+            totalAngle+=Math.acos(dot);
+        }
+        return {avgBloom:bloomSum/count,avgAngle:totalAngle/count};
+    }
+    const still=sampleDispersion(false),moving=sampleDispersion(true);
+    assert.ok(moving.avgBloom>still.avgBloom*4);
+    assert.ok(moving.avgAngle>still.avgAngle*3);
+    // Determinism check: identical seed and inputs produce identical ballistic shell vector
+    const runOnce=()=>{
+        const s=createGame(4242,'sherman');beginGame(s);
+        Object.assign(s.player,{x:-48,z:-42,angle:0,gun:0,pitch:.03});
+        advance(s,20,()=>({drive:1,steer:1,yaw:.4,pitch:.03}));
+        stepGame(s,{drive:1,steer:1,yaw:.4,pitch:.03,fire:true});
+        return s.shells[0];
+    };
+    assert.deepEqual(runOnce(),runOnce());
+});
+test('trees, utility poles and light props do not block shells or aim while masonry stays solid',()=>{
+    const poles=[[-38,-1.0],[-12,-1.65],[15,-2.1],[28,-1.25],[39,-1.0]];
+    for(const [x,z] of poles){
+        assert.equal(shellCoverHeight(x,z),0,`pole (${x},${z}) should not block shells`);
+        assert.ok(coverHeight(x,z)>1,`pole (${x},${z}) should remain a driving obstacle`);
+    }
+    assert.equal(shellCoverHeight(6.1,.87),0);
+    assert.equal(shellCoverHeight(9,.5),0);
+    assert.equal(shellCoverHeight(-19.8,26),0);
+    const openTrees=orchardTrees.filter(([x,z])=>shellCoverHeight(x,z)===0);
+    assert.ok(openTrees.length>=36,`expected most trees shell-penetrable, got ${openTrees.length}/${orchardTrees.length}`);
+    assert.ok(openTrees.some(([x,z])=>coverHeight(x,z)>.4));
+
+    assert.ok(shellCoverHeight(BASE.x,BASE.z)>3);
+    assert.ok(shellCoverHeight(-7.5,-51)>1);
+    for(const [x,z,w,d,yaw,ruined,kind] of orchardBuildings){
+        const samples=[];
+        for(let u=-w/2;u<=w/2;u+=.32)for(let v=-d/2;v<=d/2;v+=.32){
+            samples.push(shellCoverHeight(x+u*Math.cos(yaw)-v*Math.sin(yaw),z+u*Math.sin(yaw)+v*Math.cos(yaw)));
+        }
+        assert.ok(Math.max(...samples)>1.7);
+        if(!ruined && kind!=='monument')assert.ok(shellCoverHeight(x,z)>3);
+    }
+
+    // Fire directly through an orchard tree (-6.7,-2.5) along Z and a 4.5 m utility pole (-12,-1.65) along X
+    const cases=[
+        {ox:-6.7,oz:-2.5,px:-6.7,pz:-8.5,ex:-6.7,ez:3.5},
+        {ox:-12,oz:-1.65,px:-19,pz:-1.65,ex:-5,ez:-1.65},
+    ];
+    for(const {ox,oz,px,pz,ex,ez} of cases){
+        const s=createGame(147,'sherman');beginGame(s);
+        s.bricks.length=0;
+        s.allies.forEach(a=>{a.hp=0;a.x=-90;a.z=60;});
+        const enemy=s.enemies[0];s.enemies=[enemy];
+        const yaw0=Math.atan2(ez-pz,ex-px);
+        Object.assign(s.player,{x:px,z:pz,angle:yaw0,gun:yaw0,pitch:0,bloom:aimBloomSpec.base});
+        Object.assign(enemy,{x:ex,z:ez,angle:yaw0+Math.PI,hp:10,maxHp:10,nextShotAt:999});
+        const solved=solveGunAngles(s,s.player,{x:enemy.x,y:terrainHeight(enemy.x,enemy.z)+1.3,z:enemy.z});
+        s.player.gun=solved.yaw;s.player.pitch=solved.pitch;
+        const aim=aimPoint(s,s.player,100);
+        assert.equal(aim.target,'enemy',`aim through (${ox},${oz}) should reach enemy`);
+        const events=[];
+        for(let i=0;i<60;i++){
+            stepGame(s,{yaw:solved.yaw,pitch:solved.pitch,fire:i===0});
+            events.push(...s.events);s.events.length=0;
+            if(i>0 && !s.shells.length)break;
+        }
+        assert.equal(events.find(e=>e.kind==='stone'),undefined,`shot through (${ox},${oz}) hit stone`);
+        assert.ok(events.some(e=>e.targetId===enemy.id&&(e.kind==='hit'||e.kind==='ricochet'||e.kind==='nonpen')));
+    }
+
+    // Masonry cider house still stops shells as 'stone'
+    const wallTest=createGame(147,'sherman');beginGame(wallTest);
+    wallTest.bricks.length=0;
+    wallTest.allies.forEach(a=>{a.hp=0;a.x=-90;a.z=60;});
+    wallTest.enemies.forEach(e=>{e.x=90;e.z=60;});
+    Object.assign(wallTest.player,{x:BASE.x-9,z:BASE.z,angle:0,gun:0,pitch:0,bloom:aimBloomSpec.base});
+    const wallEvents=[];
+    for(let i=0;i<40;i++){
+        stepGame(wallTest,{yaw:0,pitch:0,fire:i===0});
+        wallEvents.push(...wallTest.events);wallTest.events.length=0;
+        if(i>0 && !wallTest.shells.length)break;
+    }
+    assert.ok(wallEvents.some(e=>e.kind==='stone'));
+});
+
+test('evaluateArmorHit enforces front < side < rear penetration, slope ricochet, and range decay',()=>{
+    for(const shooter of Object.keys(vehicles)){
+        for(const target of Object.keys(vehicles)){
+            const front=evaluateArmorHit(target,shooter,'front',.9,30,'hull');
+            const side=evaluateArmorHit(target,shooter,'left',.9,30,'hull');
+            const rear=evaluateArmorHit(target,shooter,'rear',.9,30,'hull');
+            assert.ok(front.overallChance<side.overallChance,`${shooter}->${target}: front (${front.overallChance}) < side (${side.overallChance})`);
+            assert.ok(side.overallChance<=rear.overallChance,`${shooter}->${target}: side (${side.overallChance}) <= rear (${rear.overallChance})`);
+
+            const angledFront=evaluateArmorHit(target,shooter,'front',.55,30,'hull');
+            const angledSide=evaluateArmorHit(target,shooter,'left',.55,30,'hull');
+            const angledRear=evaluateArmorHit(target,shooter,'rear',.55,30,'hull');
+            assert.ok(angledFront.ricochetChance>=angledSide.ricochetChance);
+            assert.ok(angledSide.ricochetChance>=angledRear.ricochetChance);
+            assert.ok(angledFront.overallChance<front.overallChance);
+        }
+    }
+    const order=['tiger2','pershing','tiger1','sherman','panzer4','chaffee'];
+    for(let i=0;i<order.length-1;i++){
+        const heavier=evaluateArmorHit(order[i],'sherman','front',1,20,'hull');
+        const lighter=evaluateArmorHit(order[i+1],'sherman','front',1,20,'hull');
+        assert.ok(heavier.effectiveArmor>lighter.effectiveArmor);
+    }
+    const near=evaluateArmorHit('tiger1','sherman','left',.9,10,'hull');
+    const far=evaluateArmorHit('tiger1','sherman','left',.9,110,'hull');
+    assert.ok(far.shellPen<near.shellPen && far.overallChance<=near.overallChance);
+    assert.ok(ricochetSpec.front.cutoff>ricochetSpec.left.cutoff && ricochetSpec.left.cutoff>ricochetSpec.rear.cutoff);
+    assert.equal(damageByFace.front,.5);
+    assert.equal(damageByFace.left,1);
+    assert.equal(damageByFace.rear,1.5);
+    assert.ok(damageByFace.front<damageByFace.left && damageByFace.left<damageByFace.rear);
+    assert.ok(vehicles.panzer4.armor/damageByFace.front>=4);
+});
+
+test('live fire across seeds confirms high frontal survivability and vulnerable side/rear armor',()=>{
+    function fireVolley(targetType,facingAngle,seeds=60){
+        let pen=0,blocked=0,dmgSum=0;
+        for(let i=0;i<seeds;i++){
+            const seed=Math.imul(i+1,2654435761)>>>0;
+            const s=classicGame(seed,{friendlyFaction:'us',mixed:false,friendly:['sherman'],enemy:[targetType],playerIndex:0});
+            beginGame(s);
+            const p=s.player,enemy=s.enemies[0];
+            Object.assign(p,{x:-40,z:-42,angle:0,gun:0,pitch:0,bloom:aimBloomSpec.base});
+            Object.assign(enemy,{x:-12,z:-42,angle:facingAngle,gun:facingAngle,hp:10,maxHp:10,nextShotAt:999});
+            const aim=solveGunAngles(s,p,{x:enemy.x,y:terrainHeight(enemy.x,enemy.z)+1.3,z:enemy.z});
+            const events=[];
+            for(let f=0;f<45;f++){
+                stepGame(s,{yaw:aim.yaw,pitch:aim.pitch,fire:f===0});
+                events.push(...s.events);s.events.length=0;
+                if(f>0 && !s.shells.length)break;
+            }
+            const hit=events.find(e=>e.targetId===enemy.id);
+            assert.ok(hit,`seed ${i} should strike ${targetType}`);
+            if(hit.kind==='hit'||hit.kind==='wreck'){pen++;dmgSum+=hit.damage;}
+            else{assert.ok(hit.kind==='nonpen'||hit.kind==='ricochet');blocked++;}
+        }
+        return {pen,blocked,dmgSum};
+    }
+    for(const targetType of ['tiger1','panzer4']){
+        const front=fireVolley(targetType,Math.PI);
+        const side=fireVolley(targetType,Math.PI/2);
+        const rear=fireVolley(targetType,0);
+        assert.ok(front.blocked>front.pen,`${targetType} front blocked (${front.blocked}) should exceed pen (${front.pen})`);
+        assert.ok(side.pen>front.pen,`${targetType} side pen (${side.pen}) should exceed front (${front.pen})`);
+        assert.ok(rear.pen>=side.pen && rear.dmgSum>side.dmgSum,`${targetType} rear dmg (${rear.dmgSum}) should exceed side (${side.dmgSum})`);
+    }
+});
+
+test('non-penetration deals zero damage, leaves tank intact, and is deterministic across pause',()=>{
+    let hitEvent=null,statePair=null;
+    for(let i=0;i<30 && !hitEvent;i++){
+        const seed=Math.imul(i+1,1103515245)>>>0;
+        const make=()=>{
+            const s=createGame(seed,{friendlyFaction:'us',mixed:false,friendly:['chaffee'],enemy:['tiger2'],playerIndex:0});
+            beginGame(s);
+            s.enemies[0].x=-18;s.enemies[0].z=-42;s.enemies[0].angle=Math.PI;s.enemies[0].gun=Math.PI;s.enemies[0].nextShotAt=999;
+            s.player.x=-38;s.player.z=-42;s.player.angle=0;s.player.gun=0;s.player.bloom=aimBloomSpec.base;
+            return s;
+        };
+        const a=make(),b=make();
+        const aim=solveGunAngles(a,a.player,{x:a.enemies[0].x,y:terrainHeight(a.enemies[0].x,a.enemies[0].z)+1.2,z:a.enemies[0].z});
+        stepGame(a,{yaw:aim.yaw,pitch:aim.pitch,fire:true});
+        stepGame(b,{yaw:aim.yaw,pitch:aim.pitch,fire:true});
+        pauseGame(a);stepGame(a,{fire:true});pauseGame(a);
+        const evA=[],evB=[];
+        for(let f=0;f<40 && (a.shells.length||b.shells.length);f++){
+            stepGame(a);stepGame(b);
+            evA.push(...a.events);evB.push(...b.events);
+            a.events.length=b.events.length=0;
+        }
+        const np=evA.find(e=>e.kind==='nonpen');
+        if(np){hitEvent=np;statePair={a,b,evA,evB};}
+    }
+    assert.ok(hitEvent,'expected at least one chaffee->tiger2 frontal nonpen');
+    assert.equal(hitEvent.damage,0);
+    assert.equal(statePair.a.enemies[0].hp,statePair.a.enemies[0].maxHp);
+    assert.equal(statePair.a.enemies[0].hit,-10);
+    assert.equal(statePair.a.enemies[0].invulnerable,0);
+    assert.equal(statePair.a.wrecks.length,0);
+    assert.equal(statePair.a.score,0);
+    assert.equal(statePair.a.shells.length,0);
+    assert.deepEqual(statePair.a,statePair.b);
+    assert.deepEqual(statePair.evA,statePair.evB);
+});
+
+test('aimPoint reports low/medium/high penetration ratings by enemy facing and armor',()=>{
+    const s=createGame(147,'sherman');beginGame(s);
+    s.allies.forEach(a=>{a.hp=0;a.x=-90;a.z=60;});
+    const enemy=s.enemies[0];s.enemies=[enemy];
+    Object.assign(s.player,{x:-45,z:-42,angle:0,gun:0,pitch:0});
+    const checkFacing=(type,angle)=>{
+        enemy.type=type;
+        Object.assign(enemy,{x:-15,z:-42,angle,gun:angle,hp:5,maxHp:5});
+        const solved=solveGunAngles(s,s.player,{x:enemy.x,y:terrainHeight(enemy.x,enemy.z)+1.3,z:enemy.z});
+        s.player.gun=solved.yaw;s.player.pitch=solved.pitch;
+        return aimPoint(s,s.player,120);
+    };
+    const tigerFront=checkFacing('tiger2',Math.PI);
+    const tigerSide=checkFacing('tiger2',Math.PI/2);
+    const tigerRear=checkFacing('tiger2',0);
+    assert.equal(tigerFront.target,'enemy');
+    assert.equal(tigerFront.penRating,'low');
+    assert.equal(tigerRear.penRating,'high');
+    assert.ok(tigerSide.penChance>tigerFront.penChance);
+    assert.ok(tigerRear.penChance>tigerSide.penChance);
+});
+
+test('armor impact events carry shooterType for caliber-aware audio mixing',()=>{
+    const types=['sherman','chaffee','pershing','panzer4','tiger1','tiger2'];
+    for(const shooterType of types){
+        const s=classicGame(147,{friendlyFaction:vehicles[shooterType].faction,mixed:true,
+            friendly:[shooterType],enemy:['tiger1'],playerIndex:0});
+        beginGame(s);
+        const p=s.player,enemy=s.enemies[0];
+        Object.assign(p,{x:-40,z:-42,angle:0,gun:0,pitch:0,bloom:aimBloomSpec.base});
+        Object.assign(enemy,{x:-14,z:-42,angle:0,gun:0,hp:5,maxHp:5,nextShotAt:999});
+        const aim=solveGunAngles(s,p,{x:enemy.x,y:terrainHeight(enemy.x,enemy.z)+1.2,z:enemy.z});
+        const events=[];
+        for(let i=0;i<40;i++){
+            stepGame(s,{yaw:aim.yaw,pitch:aim.pitch,fire:i===0});
+            events.push(...s.events);s.events.length=0;
+            if(i>0 && !s.shells.length)break;
+        }
+        const hit=events.find(e=>e.targetId===enemy.id);
+        assert.ok(hit);
+        assert.ok(['hit','nonpen','ricochet','wreck'].includes(hit.kind));
+        assert.equal(hit.shooterType,shooterType);
+    }
+});
+
+test('classifyHitZone maps hull and turret contact coordinates to anatomical sub-zones and vulnerability order',()=>{
+    const s=createGame(147,'sherman');
+    const v=s.player,spec=vehicles[v.type];
+    const length=spec.halfLength+.17,width=spec.halfWidth+.14;
+    assert.equal(classifyHitZone(v,{part:'hull',lu:length,lw:0,lh:spec.upperHull*.8},'front'),'upperGlacis');
+    assert.equal(classifyHitZone(v,{part:'hull',lu:length,lw:0,lh:spec.upperHull*.35},'front'),'lowerGlacis');
+    assert.equal(classifyHitZone(v,{part:'hull',lu:length,lw:width*.8,lh:spec.upperHull*.35},'front'),'tracks');
+    assert.equal(classifyHitZone(v,{part:'hull',lu:0,lw:width,lh:spec.upperHull*.35},'left'),'tracks');
+    assert.equal(classifyHitZone(v,{part:'hull',lu:0,lw:width,lh:spec.upperHull*.75},'left'),'hullSide');
+    assert.equal(classifyHitZone(v,{part:'hull',lu:-length,lw:0,lh:spec.upperHull*.7},'rear'),'engine');
+    assert.equal(classifyHitZone(v,{part:'hull',lu:-length*.5,lw:0,lh:spec.upperHull},'top'),'engine');
+    assert.equal(classifyHitZone(v,{part:'hull',lu:length*.4,lw:0,lh:spec.upperHull},'top'),'hullRoof');
+    assert.equal(classifyHitZone(v,{part:'hull',lu:0,lw:0,lh:.06},'bottom'),'belly');
+    assert.equal(classifyHitZone(v,{part:'turret',lu:0,lw:0,lh:spec.top*.9},'front'),'mantlet');
+    assert.equal(classifyHitZone(v,{part:'turret',lu:0,lw:0,lh:spec.top*.9},'right'),'turretSide');
+    assert.equal(classifyHitZone(v,{part:'turret',lu:0,lw:0,lh:spec.top*.9},'rear'),'turretRear');
+    assert.equal(classifyHitZone(v,{part:'turret',lu:0,lw:0,lh:spec.top},'top'),'cupola');
+    assert.equal(classifyHitZone(v,{part:'hull'},'inside'),'inside');
+
+    const upper=evaluateArmorHit('tiger1','sherman','front',.9,25,'hull','upperGlacis');
+    const lower=evaluateArmorHit('tiger1','sherman','front',.9,25,'hull','lowerGlacis');
+    const tracks=evaluateArmorHit('tiger1','sherman','left',.9,25,'hull','tracks');
+    assert.ok(tracks.overallChance>lower.overallChance && lower.overallChance>upper.overallChance);
+    assert.ok(tracks.effectiveArmor<lower.effectiveArmor && lower.effectiveArmor<upper.effectiveArmor);
+});
+
+test('module damage slows tracks, engine, and turret traverse and freezes across pause',()=>{
+    function measureDriveAndTurret(setupModule){
+        const s=createGame(147,'sherman');beginGame(s);
+        s.allies.forEach(a=>{a.hp=0;a.x=-90;a.z=60;});
+        s.enemies.forEach(e=>{e.x=90;e.z=60;e.nextShotAt=999;});
+        Object.assign(s.player,{x:-48,z:-42,angle:0,gun:0,hp:10,maxHp:10});
+        setupModule(s);
+        const startX=s.player.x,startGun=s.player.gun;
+        advance(s,15,()=>({drive:1,yaw:1.5}));
+        return {dist:s.player.x-startX,gunTurn:s.player.gun-startGun,player:s.player,game:s};
+    }
+    const normal=measureDriveAndTurret(()=>{});
+    const tracked=measureDriveAndTurret(s=>{s.player.trackTimer=zoneSpec.tracks.duration;});
+    const engined=measureDriveAndTurret(s=>{s.player.engineTimer=zoneSpec.engine.duration;});
+    const turreted=measureDriveAndTurret(s=>{s.player.turretTimer=zoneSpec.mantlet.duration;});
+    assert.ok(tracked.dist<normal.dist*.30);
+    assert.ok(engined.dist<normal.dist*.65 && engined.dist>tracked.dist);
+    assert.ok(turreted.gunTurn<normal.gunTurn*.65);
+
+    // Pause freezes module timers; advancing unpaused decays them cleanly
+    const g=tracked.game,beforePause=g.player.trackTimer;
+    pauseGame(g);advance(g,60,()=>({drive:1}));
+    assert.equal(g.player.trackTimer,beforePause);
+    pauseGame(g);advance(g,300,()=>({}));
+    assert.equal(g.player.trackTimer,0);
+});
+
+test('faster ballistic shells carry sub-zone, angleDeg, effectiveArmor, and moduleHit metadata',()=>{
+    assert.ok(ballisticSpec.friendlySpeed>=130 && ballisticSpec.enemySpeed>=95);
+    const s=createGame(147,{friendlyFaction:'us',mixed:false,friendly:['sherman'],enemy:['tiger1'],playerIndex:0});
+    beginGame(s);
+    const p=s.player,enemy=s.enemies[0],spec=vehicles.tiger1;
+    Object.assign(p,{x:-40,z:-42,angle:0,gun:0,pitch:0,bloom:aimBloomSpec.base});
+    Object.assign(enemy,{x:-18,z:-42,angle:Math.PI/2,gun:Math.PI/2,hp:5,maxHp:5,nextShotAt:999});
+    const trackY=terrainHeight(enemy.x,enemy.z)+spec.upperHull*.28;
+    const aim=solveGunAngles(s,p,{x:enemy.x,y:trackY,z:enemy.z});
+    const events=[];
+    for(let i=0;i<30;i++){
+        stepGame(s,{yaw:aim.yaw,pitch:aim.pitch,fire:i===0});
+        events.push(...s.events);s.events.length=0;
+        if(i>0 && !s.shells.length)break;
+    }
+    const hit=events.find(e=>e.targetId===enemy.id);
+    assert.ok(hit && hit.kind==='hit');
+    assert.equal(hit.zone,'tracks');
+    assert.equal(hit.moduleHit,'tracks');
+    assert.ok(Number.isFinite(hit.angleDeg) && hit.angleDeg>=0);
+    assert.ok(hit.effectiveArmor>0);
+    assert.ok(enemy.trackTimer>0);
+});
+
+test('the default match is the respawn attrition mode with its own rules',()=>{
+    const s=createGame(147,'sherman');
+    assert.equal(s.playMode,'respawn');
+    assert.equal(s.rules.id,'respawn');
+    assert.equal(s.rules.respawn,true);
+    assert.ok(s.rules.respawnDelay>0 && s.rules.scoreTarget>0);
+    assert.equal(s.rules.armorScale<1,true);
+    assert.deepEqual(s.respawns,[]);
+    const classic=classicGame(147,'sherman');
+    assert.equal(classic.playMode,'classic');
+    assert.equal(classic.rules.respawn,false);
+    assert.equal(classic.rules.armorScale,1);
+    assert.equal(classic.rules.detonationChance,0);
+});
+
+test('a destroyed vehicle returns to its own side after the respawn delay',()=>{
+    const s=createGame(147,'sherman');beginGame(s);
+    const enemy=s.enemies[0];
+    enemy.hp=1;
+    s.shells.push({id:9301,x:enemy.x,y:terrainHeight(enemy.x,enemy.z)+1.3,z:enemy.z,
+        dx:0,dy:0,dz:0,player:true,friendly:true,age:0,shooterType:'sherman'});
+    stepGame(s);
+    assert.equal(s.enemies.length,1);
+    assert.equal(s.respawns.length,1);
+    const record=s.respawns[0];
+    assert.equal(record.type,enemy.type);
+    assert.equal(record.friendly,false);
+    assert.ok(Math.abs(record.at-s.rules.respawnDelay)<.1);
+    const before=s.time;
+    advance(s,60*(s.rules.respawnDelay+1));
+    assert.equal(s.respawns.length,0);
+    const back=s.enemies.find(v=>v.type===enemy.type&&v.hp>0);
+    assert.ok(back,'the enemy comes back');
+    assert.notEqual(back.id,enemy.id);
+    assert.equal(back.lives,1);
+    assert.equal(back.hp,back.maxHp*s.rules.respawnArmor);
+    assert.ok(back.x>0,'the enemy returns on the far side of the field');
+    assert.ok(s.time>before);
+});
+
+test('the player waits by the wreck and returns to the same vehicle',()=>{
+    const s=createGame(147,'sherman');beginGame(s);
+    const player=s.player,allies=s.allies.length;
+    player.hp=1;
+    s.shells.push({id:9302,x:player.x,y:terrainHeight(player.x,player.z)+1.3,z:player.z,
+        dx:0,dy:0,dz:0,player:false,friendly:false,age:0,shooterType:'tiger2'});
+    stepGame(s);
+    assert.equal(s.player.hp,0);
+    assert.equal(s.mode,'playing','the match keeps running while the crew waits');
+    assert.equal(s.allies.length,allies,'control is not handed to an ally');
+    assert.ok(s.playerRespawnAt>s.time);
+    assert.equal(s.respawns.length,1);
+    assert.equal(s.respawns[0].player,true);
+    advance(s,60*(s.rules.respawnDelay+1));
+    assert.ok(s.player.hp>0,'the player is back in the fight');
+    assert.equal(s.player.player,true);
+    assert.equal(s.player.lives,1);
+    assert.equal(s.playerRespawnAt,0);
+});
+
+test('the respawn match ends on the score goal instead of elimination',()=>{
+    const s=createGame(147,'sherman');beginGame(s);
+    s.score=s.rules.scoreTarget;
+    stepGame(s);
+    assert.equal(s.mode,'won');
+    const lost=createGame(147,'sherman');beginGame(lost);
+    lost.enemyScore=lost.rules.scoreTarget;
+    stepGame(lost);
+    assert.equal(lost.mode,'lost');
+});
+
+test('team kills score for the side, and a returned vehicle is worth less',()=>{
+    const s=createGame(147,'sherman');beginGame(s);
+    const enemy=s.enemies[0];enemy.hp=1;
+    s.shells.push({id:9303,x:enemy.x,y:terrainHeight(enemy.x,enemy.z)+1.3,z:enemy.z,
+        dx:0,dy:0,dz:0,player:false,friendly:true,age:0,shooterType:'sherman'});
+    stepGame(s);
+    assert.equal(s.score,s.rules.scoreKill,'an allied kill counts for the team');
+    assert.equal(s.defeated,1);
+    advance(s,60*(s.rules.respawnDelay+1));
+    const back=s.enemies.find(v=>v.type===enemy.type&&v.hp>0);
+    back.hp=1;
+    s.shells.push({id:9304,x:back.x,y:terrainHeight(back.x,back.z)+1.3,z:back.z,
+        dx:0,dy:0,dz:0,player:false,friendly:true,age:0,shooterType:'sherman'});
+    stepGame(s);
+    assert.equal(s.score,s.rules.scoreKill+s.rules.scoreRespawnKill);
+});
+
+test('a track hit immobilises the vehicle in the respawn match but only slows it in the classic one',()=>{
+    function measure(mode){
+        const s=createGame(147,'sherman','hard','town',mode);beginGame(s);
+        s.allies.forEach(a=>{a.hp=0;a.x=-90;a.z=60;});
+        s.enemies.forEach(e=>{e.x=90;e.z=60;e.nextShotAt=999;});
+        Object.assign(s.player,{x:-48,z:-42,angle:0,gun:0,hp:10,maxHp:10});
+        s.player.trackTimer=s.rules.immobilize?s.rules.immobilizeTime:zoneSpec.tracks.duration;
+        const startX=s.player.x,startGun=s.player.gun;
+        advance(s,300,()=>({drive:1,yaw:1.5}));
+        return {dist:s.player.x-startX,gunTurn:s.player.gun-startGun,timer:s.player.trackTimer};
+    }
+    const classic=measure('classic'),respawn=measure('respawn');
+    assert.equal(respawn.dist,0,'a broken track stops the vehicle dead');
+    assert.ok(classic.dist>5&&classic.dist<10,'the classic match only slows the vehicle');
+    assert.ok(respawn.gunTurn>0.2,'the turret still traverses');
+    assert.ok(respawn.timer>0);
+});
+
+test('a penetrating shell can cook off the ammunition, but never in the classic match',()=>{
+    function volley(mode,seeds){
+        let detonations=0,hits=0;
+        for(let i=0;i<seeds;i++){
+            const s=createGame((i+1)*2654435761>>>0,'sherman','hard','town',mode);beginGame(s);
+            const enemy=s.enemies[0];
+            Object.assign(enemy,{hp:20,maxHp:20,invulnerable:0});
+            s.shells.push({id:9400+i,x:enemy.x,y:terrainHeight(enemy.x,enemy.z)+1.3,z:enemy.z,
+                dx:0,dy:0,dz:0,player:true,friendly:true,age:0,shooterType:'sherman'});
+            stepGame(s);
+            const hit=s.events.find(e=>e.targetId===enemy.id);
+            assert.ok(hit,'the shell lands');
+            if(hit.kind==='detonate'){detonations++;assert.equal(enemy.hp,0);}
+            else if(hit.kind==='hit')hits++;
+        }
+        return {detonations,hits};
+    }
+    const classic=volley('classic',120);
+    assert.equal(classic.detonations,0);
+    assert.ok(classic.hits>0);
+    const respawn=volley('respawn',120);
+    assert.ok(respawn.detonations>0,'the respawn match can detonate');
+    assert.ok(respawn.detonations<respawn.hits*2,'detonations stay occasional');
+});
+
+test('the respawn match rolls thinner armour, so the same shot bites deeper',()=>{
+    const classic=evaluateArmorHit('tiger1','sherman','side',1,20,'hull','hullSide');
+    const respawn=evaluateArmorHit('tiger1','sherman','side',1,20,'hull','hullSide',.88);
+    assert.ok(respawn.penChance>classic.penChance);
+    assert.ok(respawn.effectiveArmor<classic.effectiveArmor);
+    assert.equal(evaluateArmorHit('tiger1','sherman','side',1,20,'hull','hullSide').penChance,classic.penChance);
+});

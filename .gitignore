@@ -1,0 +1,22 @@
+.DS_Store
+.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+
+# Local Blender projects and recovery files
+*.blend
+*.blend[0-9]*
+
+# Downloaded source assets. Keep their documentation and attribution.
+/参考模型/**
+!/参考模型/**/
+!/参考模型/**/*.md
+!/参考模型/**/*.txt
+!/参考模型/**/LICENSE*
+!/参考模型/**/COPYING*
+
+# Offline exhibits are published as release attachments
+/dist/
