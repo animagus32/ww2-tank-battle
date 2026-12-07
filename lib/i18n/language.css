@@ -1,0 +1,16 @@
+button.language-switch {
+    flex: none;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: 500 0.85rem/1.2 system-ui, sans-serif;
+    letter-spacing: normal;
+    cursor: pointer;
+}
+button.language-switch[hidden] { display: none; }
+button.language-switch:hover { text-decoration: underline; }
+button.language-switch:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.home-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

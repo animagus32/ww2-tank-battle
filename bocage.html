@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>果园路口 · 诺曼底果园坦克战</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="lib/bocage.css">
+    <link rel="stylesheet" href="lib/i18n/language.css">
+    <script type="module" src="lib/i18n/page.mjs"></script>
+</head>
+<body>
+    <header class="mast">
+        <div class="brand"><i class="insignia" aria-hidden="true"></i>二战场景馆<span class="divider">/</span><span class="department">陆战展览</span></div>
+        <button type="button" class="language-switch" data-language-switch lang="en" aria-label="Switch to English" hidden>English</button>
+        <a href="index.html" data-online>场景目录 <span aria-hidden="true">↗</span></a>
+    </header>
+    <main>
+        <section class="intro" aria-labelledby="title">
+            <div>
+                <p class="place" lang="fr">NORMANDIE <span></span> ÉTÉ 1944</p>
+                <h1 id="title">果园路口</h1>
+                <p class="subtitle">诺曼底果园坦克战</p>
+            </div>
+            <div class="intro-note">
+                <p>四辆谢尔曼从西侧驶入，两路四号坦克迎面出现。跟随车队穿过酒坊、树篱和正在升起的烟柱。</p>
+                <span>1944 年夏 · 八辆坦克 · 54 秒交锋</span> <a class="film-link" href="runtime/bocage/le-verger-film.mp4" data-online>观看 1080p 成片 ↗</a>
+                <a class="film-link" href="tank-exhibit.html">浏览坦克模型 ↗</a>
+                <a class="film-link game-link" href="tank-battle.html">进入小镇编组对战 ↗</a>
+            </div>
+        </section>
+
+        <figure class="exhibit">
+            <div class="stage" id="stage">
+                <img id="plate" src="runtime/bocage/bocage-encounter.webp" alt="八辆坦克分布在酒坊两侧的乡道上，田间升起烟尘" fetchpriority="high">
+                <canvas id="orbit" title="拖动旋转，滚轮或双指缩放" aria-label="果园路口三维沙盘。方向键旋转，加减键缩放，Home 复位。" tabindex="0" hidden></canvas>
+                <div class="stage-label"><i></i><span id="stage-mode">Blender 定格</span></div>
+                <div class="stage-tools">
+                    <button type="button" id="play" aria-pressed="false">▶ 播放交锋</button>
+                    <button type="button" id="reset" hidden>复位视角</button>
+                    <button type="button" id="switch" aria-pressed="false"><span class="orbit-icon" aria-hidden="true">⟳</span><span id="switch-label">自由环绕</span></button>
+                </div>
+                <div id="message" role="status" hidden></div>
+            </div>
+            <div id="transport" class="transport" hidden>
+                <span id="chapter">车队驶入果园</span>
+                <output id="clock" for="scrub">00:00 / 00:54</output>
+                <input id="scrub" type="range" min="0" max="54" step="0.04" value="0" aria-label="交锋进度">
+                <label class="rate">倍速 <select id="rate" aria-label="播放倍速"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+                <button type="button" id="sound" aria-pressed="false">声音关</button>
+                <audio id="mix" preload="none" src="runtime/bocage/orchard-mix.mp3"></audio>
+            </div>
+            <figcaption>
+                <div class="caption-title"><span id="plate-no">01 / 04</span><h2 id="view-name">路口交锋</h2></div>
+                <p id="view-note" aria-live="polite">从两队入场到烟幕散去，沿十一段镜头看完整交锋。</p>
+            </figcaption>
+        </figure>
+
+        <nav class="contact" aria-label="观察机位">
+            <button type="button" data-view="encounter" data-title="路口交锋" data-note="从两队入场到烟幕散去，沿十一段镜头看完整交锋。" aria-pressed="true">
+                <img src="runtime/bocage/bocage-encounter.webp" alt=""><span><small>01 / ENCOUNTER</small><b>路口交锋</b></span>
+            </button>
+            <button type="button" data-view="sherman" data-title="M4 谢尔曼" data-note="跟随 218 号谢尔曼，近看转动的负重轮、车尾扬尘和炮塔上的白星。" aria-pressed="false">
+                <img src="runtime/bocage/bocage-sherman.webp" alt=""><span><small>02 / SHERMAN</small><b>M4 谢尔曼</b></span>
+            </button>
+            <button type="button" data-view="panzer" data-title="四号坦克" data-note="跟随 413 号四号坦克，看炮塔扫过果园、车身停下，又沿乡道倒行。" aria-pressed="false">
+                <img src="runtime/bocage/bocage-panzer.webp" alt=""><span><small>03 / PANZER IV</small><b>四号坦克</b></span>
+            </button>
+            <button type="button" data-view="table" data-title="沙盘全貌" data-note="俯瞰两条乡道、车辙和晒草场，追踪八辆车从入场到收尾的位置。" aria-pressed="false">
+                <img src="runtime/bocage/bocage-table.webp" alt=""><span><small>04 / DIORAMA</small><b>沙盘全貌</b></span>
+            </button>
+        </nav>
+        <details class="sources">
+            <summary>场景设计与史料</summary>
+            <div>
+                <div class="archive-grid">
+                    <figure>
+                        <img src="runtime/bocage/nara-191371.webp" alt="黑白档案照，谢尔曼驶过诺曼底乡道旁受损的四号坦克">
+                        <figcaption><b>圣洛附近 · 1944 年 7 月 9 日</b><span>谢尔曼驶过路旁两辆受损的四号坦克。美军通信兵摄，美国国家档案馆藏，111-SC-191371。美国公有领域。</span><a href="https://catalog.archives.gov/id/219776905">馆藏记录 ↗</a></figcaption>
+                    </figure>
+                    <figure>
+                        <img src="runtime/bocage/iwm-b6344.webp" alt="英军维修场内一辆被缴获的四号坦克，炮塔围板和外侧负重轮清晰可见">
+                        <figcaption><b>诺曼底 · 1944 年 7 月 3 日</b><span>英军第 27 装甲旅维修场内的四号坦克。J. Mapham 摄，帝国战争博物馆藏，B 6344。英国政府公版照片扫描件。</span><a href="https://www.iwm.org.uk/collections/item/object/205126441">馆藏记录 ↗</a></figcaption>
+                    </figure>
+                </div>
+                <p>车型搭配参考英国坦克博物馆对诺曼底战场的介绍。村名「Le Verger」、八辆车的编号、行车路线和交锋顺序均为这段微缩电影的艺术设定。</p>
+                <p>车辆、建筑和植被均在 Blender 中原生建模。「Blender 定格」使用体积烟尘，「自由环绕」使用同一组网格与机位，并以轻量烟尘适配实时显示。</p>
+                <p class="refs"><a href="https://tankmuseum.org/article/june-on-youtube-2024">博物馆的诺曼底车型对照 ↗</a> <a href="https://tankmuseum.org/tank-nuts/tank-collection/m4-sherman">谢尔曼馆藏 ↗</a> <a href="https://tankmuseum.org/tank-nuts/tank-collection/panzer-iv/">四号坦克馆藏 ↗</a></p>
+            </div>
+        </details>
+    </main>
+    <script type="module" src="lib/bocage.mjs"></script>
+</body>
+</html>
