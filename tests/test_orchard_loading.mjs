@@ -203,3 +203,22 @@ test('the garage lets the points goal be adjusted', () => {
     assert.ok(play.includes('localStorage.setItem(scoreTargetKey'),'the choice is remembered');
     assert.ok(play.includes('state.rules.scoreTarget=scoreTarget'),'the goal follows during a match');
 });
+
+test('the battle page uses immersive overlays for title, lobby, pause, and result flows', () => {
+    const html=fs.readFileSync(path.join(ROOT,'tank-battle.html'),'utf8');
+    for(const id of [
+        'title-overlay','lobby-overlay','pause-overlay','result-overlay','field-manual',
+        'enter-lobby','quick-start','faction-cards','mode-cards','map-cards','difficulty-pills'
+    ]){
+        assert.ok(html.includes(`id="${id}"`),`the immersive battle page carries #${id}`);
+    }
+    const labels=[
+        '进入战备 →','直接出战','战局设定','自定义编组','约 12 秒复活 · 积分先达目标获胜',
+        '单命制 · 全歼敌方坦克获胜','石砌街巷与中心广场 · 掩体密集','铁道货场与站台 · 视野开阔',
+        '难度 困难','调整阵营与编组','继续对战','再战一局','操作说明与模型署名','积分 150 比 120'
+    ];
+    for(const text of labels){
+        const translated=english(text);
+        assert.ok(!/\p{Script=Han}/u.test(translated),`Untranslated Han in "${text}" -> "${translated}"`);
+    }
+});

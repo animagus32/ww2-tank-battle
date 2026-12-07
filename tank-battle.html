@@ -3,7 +3,7 @@
 <title>果园防线 · 三维坦克对战</title><link rel="icon" href="data:,"><link rel="stylesheet" href="lib/orchard-game.css"><link rel="stylesheet" href="lib/i18n/language.css">
     <script type="module" src="lib/i18n/page.mjs"></script>
 </head>
-<body class="in-garage"><p id="file-hint" hidden>本页面需由本机服务提供：在项目目录运行 make run，再访问 http://127.0.0.1:8023/tank-battle.html；离线单文件版本请直接打开 dist/tank-battle.html。直接双击 HTML 时浏览器会按跨源策略拦截模块脚本，所以按钮没有响应。</p>
+<body class="in-garage" data-screen="title"><p id="file-hint" hidden>本页面需由本机服务提供：在项目目录运行 make run，再访问 http://127.0.0.1:8023/tank-battle.html；离线单文件版本请直接打开 dist/tank-battle.html。直接双击 HTML 时浏览器会按跨源策略拦截模块脚本，所以按钮没有响应。</p>
 <script>
     // 经典脚本：模块被拦截时（file:// 直接打开）仍会执行，用于提示正确的打开方式。
     window.__fleetPageBooted = false;
@@ -15,9 +15,6 @@
         }, 1200);
     }
 </script>
-<header class="mast"><a href="index.html" data-online>二战场景馆</a><i></i><span>陆战对战</span><a class="back" href="tank-exhibit.html">坦克展览 ↗</a><a class="mast-link" href="bocage.html">果园短片 ↗</a><button type="button" class="language-switch" data-language-switch lang="en" aria-label="Switch to English" hidden>English</button>
-        </header>
-<main><div class="heading"><div><small lang="fr">LE VERGER · NORMANDIE</small><h1>果园防线</h1></div><p class="heading-note" id="heading-note">诺曼底小镇（200 × 140 米）· 先配置双方阵营与坦克编组，再点击「开始对战」</p></div>
 <div id="garage-portraits" hidden aria-hidden="true">
 <img data-portrait="sherman" src="runtime/bocage/garage/sherman.webp" alt="">
 <img data-portrait="chaffee" src="runtime/bocage/garage/chaffee.webp" alt="">
@@ -30,11 +27,101 @@
 <img data-portrait="m1542" src="runtime/bocage/garage/m1542.webp" alt="">
 <img data-portrait="kv2" src="runtime/bocage/garage/kv2.webp" alt="">
 </div>
+<main>
+<section id="station" aria-label="三维驾驶战场">
+<div class="stage">
+<img id="drive-poster" src="runtime/bocage/drive-rear.webp" alt="从谢尔曼后上方看到炮塔、后甲板和前方的果园乡道" fetchpriority="high"><canvas id="field" tabindex="0" aria-label="三维果园小镇，坦克前进、倒车、转向，转动炮塔后开火"></canvas>
+<div class="stage-vignette" aria-hidden="true"></div>
+<div class="compass-wrap" aria-hidden="true"><canvas id="compass" width="720" height="52"></canvas></div>
+<div id="threat-arrows" class="threat-arrows" aria-hidden="true"></div>
+<div id="hit-direction" class="hit-direction" aria-hidden="true"><span></span></div>
+<div id="stage-flash" class="stage-flash" aria-hidden="true"></div>
+<div id="hit-popups" class="hit-popups" aria-hidden="true"></div>
+
+<header class="immersive-topbar">
+<nav class="topbar-nav" aria-label="场景导航"><a href="index.html" data-online>二战场景馆</a><i></i><a href="tank-exhibit.html">坦克展览 ↗</a><a href="bocage.html">果园短片 ↗</a></nav>
+<div class="topbar-utils">
+<span class="sound-controls"><button type="button" id="audio" title="发动机、炮声与命中声" aria-pressed="true">音效开</button><button type="button" id="music" aria-pressed="true" title="原创配乐《果园守夜》">配乐开</button></span>
+<button type="button" id="manual-open">说明与署名</button>
+<button type="button" id="fullscreen" title="切换全屏 (F)">全屏 ⛶</button>
+<button type="button" class="language-switch" data-language-switch lang="en" aria-label="Switch to English" hidden>English</button>
+</div>
+</header>
+
+<div id="load-overlay" class="load-overlay" role="status" aria-live="polite"><div class="load-card"><strong id="load-stage">正在装载战场…</strong><div class="load-bar"><i id="load-fill"></i></div><small><span id="load-percent">0%</span> · <span id="load-detail">战备配置可先行调整</span></small></div></div>
+
+<section id="title-overlay" class="title-overlay" aria-label="进入战备">
+<div class="title-content">
+<small lang="fr">LE VERGER · NORMANDIE 1944</small>
+<h1>果园防线</h1>
+<p class="heading-note" id="heading-note">诺曼底小镇（200 × 140 米）</p>
+<div id="title-summary" class="title-summary" aria-label="当前出战配置"></div>
+<div class="title-actions">
+<button type="button" id="enter-lobby" class="btn-primary">进入战备 →</button>
+<button type="button" id="quick-start" class="btn-secondary" disabled>正在装载…</button>
+</div>
+</div>
+<div class="title-orbit-hint" aria-hidden="true">拖动画面环视战场</div>
+</section>
+
+<section id="lobby-overlay" class="lobby-overlay" hidden aria-label="战备配置">
+<div class="showcase-badge" aria-live="polite">
+<span class="showcase-kicker">当前座车</span>
+<strong id="showcase-tank-name">M4 谢尔曼</strong>
+<small id="showcase-tank-meta">中型 · 装甲 3 · 75 mm</small>
+<span class="showcase-hint">拖动左侧画面环视当前座车</span>
+</div>
+<aside class="lobby-drawer" aria-label="战备指挥台">
+<div class="lobby-head">
+<button type="button" id="back-to-title" class="ghost-btn">← 返回封面</button>
+<span id="faction-matchup">美军 vs 德军</span>
+<div class="lobby-tabs" role="tablist" aria-label="配置页签">
+<button type="button" id="tab-setup" role="tab" aria-selected="true" aria-controls="panel-setup">战局设定</button>
+<button type="button" id="tab-roster" role="tab" aria-selected="false" aria-controls="panel-roster">自定义编组</button>
+</div>
+</div>
+<div class="lobby-body">
+<div id="panel-setup" class="lobby-panel" role="tabpanel" aria-labelledby="tab-setup">
+<div class="setup-group">
+<div class="group-head"><h3>我方阵营</h3><span id="setup-matchup-note">切换阵营将联动更新对阵双方</span></div>
+<div id="faction-cards" class="choice-grid choice-factions" role="radiogroup" aria-label="选择我方阵营"></div>
+<select id="friendly-faction" class="sr-select" aria-label="选择我方阵营" title="选择我方阵营"><option value="us">美军</option><option value="de">德军</option><option value="su">苏军</option><option value="it">意军</option></select>
+</div>
+
+<div class="setup-group">
+<div class="group-head"><h3>对局模式</h3><label class="score-target-choice" id="score-target-wrap"><span>积分目标</span><input type="number" id="score-target" min="100" max="5000" step="100" value="1000" aria-label="积分目标" title="调整积分先到者获胜的目标分数"></label></div>
+<div id="mode-cards" class="choice-grid choice-modes" role="radiogroup" aria-label="选择对局模式"></div>
+<select id="mode-choice" class="sr-select" title="选择对局模式：复活模式双方都会重生，经典模式以歼灭决胜"></select>
+</div>
+
+<div class="setup-group">
+<div class="group-head"><h3>对战战场</h3></div>
+<div id="map-cards" class="choice-grid choice-maps" role="radiogroup" aria-label="选择战场"></div>
+<select id="map-choice" class="sr-select" aria-label="选择战场" title="选择对战战场"></select>
+</div>
+
+<div class="setup-group">
+<div class="group-head"><h3>敌军难度</h3></div>
+<div id="difficulty-pills" class="pill-group" role="radiogroup" aria-label="敌军难度"></div>
+<select id="difficulty" class="sr-select" title="调整敌车转动炮塔和开火的速度"><option value="easy">简单</option><option value="normal">普通</option><option value="hard" selected>困难</option></select>
+</div>
+
+<div class="setup-group">
+<div class="group-head"><h3>快捷预设</h3></div>
+<div id="preset-bar" class="preset-bar" role="group" aria-label="快捷编组预设"></div>
+</div>
+
+<div class="setup-group">
+<div class="group-head"><h3>出战车组</h3><button type="button" id="open-custom-roster" class="link-btn">自定义双方坦克 →</button></div>
+<div id="setup-squad-preview" class="squad-preview"></div>
+</div>
+</div>
+
+<div id="panel-roster" class="lobby-panel" role="tabpanel" aria-labelledby="tab-roster" hidden>
 <section id="roster-panel" class="roster-panel" aria-label="双方阵营与出战编组">
 <div class="roster-toolbar">
-<div class="roster-matchup"><span id="faction-matchup">美军 vs 德军</span><label class="faction-choice"><span>我方阵营</span><select id="friendly-faction" aria-label="选择我方阵营" title="选择我方阵营"><option value="us">美军</option><option value="de">德军</option><option value="su">苏军</option><option value="it">意军</option></select></label><label class="mixed-toggle"><input type="checkbox" id="mixed-factions"><span>允许混编</span></label></div>
-<div id="preset-bar" class="preset-bar" role="group" aria-label="快捷编组预设"></div>
-<label class="map-choice"><span>战场</span><select id="map-choice" aria-label="选择战场" title="选择对战战场"></select></label>
+<label class="mixed-toggle"><input type="checkbox" id="mixed-factions"><span>允许混编</span></label>
+<span class="roster-tip">每方 1 至 6 辆 · 点击「设为座车」切换出场驾驶车辆</span>
 </div>
 <div class="roster-columns">
 <div class="roster-team friendly">
@@ -51,36 +138,101 @@
 </div>
 </div>
 </section>
-<section id="station" aria-label="三维驾驶战场"><div class="strip"><button id="action" disabled>正在装载</button><button type="button" id="edit-roster" disabled title="返回编组面板调整双方坦克">调整编组</button><span><i class="lamp"></i> <strong id="phase">准备入场</strong></span><label class="difficulty-choice"><span>难度</span><select id="difficulty" title="调整敌车转动炮塔和开火的速度"><option value="easy">简单</option><option value="normal">普通</option><option value="hard" selected>困难</option></select></label><label class="mode-choice"><span>模式</span><select id="mode-choice" title="选择对局模式：复活模式双方都会重生，经典模式以歼灭决胜"></select></label><label class="score-target-choice"><span>积分目标</span><input type="number" id="score-target" min="100" max="5000" step="100" value="1000" aria-label="积分目标" title="调整积分先到者获胜的目标分数"></label><span id="lens-label">后上方跟车</span><span class="sound-controls"><button id="audio" title="发动机、炮声与命中声" aria-pressed="true">音效开</button><button id="music" aria-pressed="true" title="原创配乐《果园守夜》">配乐开</button></span><button id="fullscreen" title="切换全屏 (F)">全屏 ⛶</button></div>
-<div class="stage"><img id="drive-poster" src="runtime/bocage/drive-rear.webp" alt="从谢尔曼后上方看到炮塔、后甲板和前方的果园乡道" fetchpriority="high"><canvas id="field" tabindex="0" aria-label="三维果园小镇，坦克前进、倒车、转向，转动炮塔后开火"></canvas>
-<div id="load-overlay" class="load-overlay" role="status" aria-live="polite"><div class="load-card"><strong id="load-stage">正在装载战场…</strong><div class="load-bar"><i id="load-fill"></i></div><small><span id="load-percent">0%</span> · <span id="load-detail">编组面板可先行配置</span></small></div></div>
-<div class="stage-vignette" aria-hidden="true"></div><div class="compass-wrap" aria-hidden="true"><canvas id="compass" width="720" height="52"></canvas></div><div id="threat-arrows" class="threat-arrows" aria-hidden="true"></div><div id="hit-direction" class="hit-direction" aria-hidden="true"><span></span></div>
-<div id="stage-flash" class="stage-flash" aria-hidden="true"></div><div id="hit-popups" class="hit-popups" aria-hidden="true"></div>
-<div id="redeploy" class="redeploy" hidden role="status" aria-live="polite"><div class="redeploy-card"><strong>重新部署中</strong><b id="redeploy-count">12.0 秒</b><div class="redeploy-bar"><i id="redeploy-fill"></i></div><small>坦克将在后方重新装填并返回战场</small></div></div>
-<div id="redeploy-fade" class="redeploy-fade" aria-hidden="true"></div>
-<div id="hotkeys" class="hotkeys" hidden aria-label="快捷键"><div class="hotkey-card"><header><strong>快捷键</strong><button type="button" id="hotkeys-close" title="关闭快捷键表 (H)">关闭 H</button></header><div id="hotkeys-body"></div><p class="hotkey-note">Esc 只用于释放鼠标，不绑定任何功能；全屏请用 F。</p></div></div>
-<div class="aim-cursor" aria-hidden="true"></div><div class="reticle"><span id="dispersion-ring" class="dispersion-ring" aria-hidden="true"></span><i aria-hidden="true"></i><span class="drop-ticks" aria-hidden="true"><b data-range="100"></b><b data-range="200"></b></span><span id="aim-range" aria-hidden="true"></span><span id="cycle-readout" role="timer" aria-live="off" hidden><b id="cycle-text"></b><span class="cycle-line"><span id="cycle-fill"></span></span></span></div><span id="impact-note" role="status" hidden></span><div id="contact" aria-hidden="true"></div>
-<div id="feedback" role="status">正在装载诺曼底小镇…</div>
+</div>
+</div>
+<div class="lobby-footer">
+<div id="lineup" aria-label="本局双方编组"><span id="friendly-line"></span><span id="enemy-line"></span></div>
+<div class="lobby-cta"><button type="button" id="action" disabled>正在装载</button></div>
+</div>
+</aside>
+</section>
+
+<div id="battle-hud-top" class="battle-hud-top" aria-label="战局仪表">
+<span class="phase-pill"><i class="lamp"></i> <strong id="phase">准备入场</strong></span>
+<div class="hud-stat"><small>我方存活</small><b id="friends">3 / 3</b></div>
+<div id="score-track" hidden><small>积分 · 目标 <b id="score-goal">1000</b></small><div class="score-bar"><i id="score-fill-friendly"></i><i id="score-fill-enemy"></i></div><b id="score-split">0 : 0</b></div>
+<div class="hud-stat"><small>敌方存活</small><b id="hostiles">3 / 3</b></div>
+<div class="hud-stat"><small>得分</small><b id="score">00000</b></div>
+</div>
+
 <details class="minimap" open><summary>小地图 <span class="map-controls"><span aria-hidden="true">北 ↑</span><button type="button" id="minimap-size" title="放大或还原小地图 (M)">放大</button></span></summary><canvas id="minimap" role="img" aria-label="战场俯视图，显示道路、建筑、地标及双方车辆位置"></canvas><div class="map-key"><span>▲ 玩家</span><span>◆ 友车</span><span>● 敌车</span></div></details>
-<div class="camera-tools"><button id="mouse-look" disabled title="移动鼠标转炮塔，L 或 Esc 释放">鼠标环视</button><button id="camera" disabled title="切换镜头 (V)">切换至炮塔视角</button><button id="zoom" disabled aria-pressed="false" title="拉近或还原画面 (Z)">远望</button><button id="hotkeys-toggle" title="显示快捷键 (H)">快捷键</button></div>
+
+<div class="camera-tools"><span id="lens-label">后上方跟车</span><button type="button" id="mouse-look" disabled title="移动鼠标转炮塔，L 或 Esc 释放">鼠标环视</button><button type="button" id="camera" disabled title="切换镜头 (V)">切换至炮塔视角</button><button type="button" id="zoom" disabled aria-pressed="false" title="拉近或还原画面 (Z)">远望</button><button type="button" id="hotkeys-toggle" title="显示快捷键 (H)">快捷键</button><button type="button" id="pause-btn" title="暂停对战 (P)">暂停</button></div>
+
 <div class="vehicle-hud" aria-label="我方坦克状态">
 <div class="vehicle-stat"><span id="vehicle-name">M4 谢尔曼 · 装甲</span><b id="armor-value">3 / 3</b><meter id="armor" min="0" max="3" value="3" aria-label="我方装甲"></meter></div>
 <div class="vehicle-stat"><span>待发弹</span><b id="ammo-value">4 / 4</b><div id="ammo-pips" aria-hidden="true"></div></div>
 <div class="vehicle-stat"><span>车速</span><b id="speed-value">0 km/h</b></div>
 <div class="vehicle-stat"><span>挡位</span><b id="gear-value">空挡</b></div>
 <div class="vehicle-stat"><span>炮管仰角</span><b id="pitch-value">0.0°</b></div>
-<button id="reload" disabled title="提前补满待发弹 (R)">补弹 <kbd>R</kbd></button>
+<button type="button" id="reload" disabled title="提前补满待发弹 (R)">补弹 <kbd>R</kbd></button>
 <div id="module-status" class="module-status" aria-live="polite" hidden></div>
 </div>
+
+<div class="touch" aria-label="触屏驾驶"><div class="dpad"><button type="button" data-key="up" aria-label="前进">↑</button><button type="button" data-key="left" aria-label="左转">↶</button><button type="button" data-key="down" aria-label="倒车">↓</button><button type="button" data-key="right" aria-label="右转">↷</button></div><button type="button" class="fire" data-key="fire">开火</button></div>
+
+<div class="aim-cursor" aria-hidden="true"></div>
+<div class="reticle"><span id="dispersion-ring" class="dispersion-ring" aria-hidden="true"></span><i aria-hidden="true"></i><span class="drop-ticks" aria-hidden="true"><b data-range="100"></b><b data-range="200"></b></span><span id="aim-range" aria-hidden="true"></span><span id="cycle-readout" role="timer" aria-live="off" hidden><b id="cycle-text"></b><span class="cycle-line"><span id="cycle-fill"></span></span></span></div>
+<span id="impact-note" role="status" hidden></span>
+<div id="contact" aria-hidden="true"></div>
+<div id="feedback" role="status">正在装载诺曼底小镇…</div>
+
+<div id="redeploy" class="redeploy" hidden role="status" aria-live="polite"><div class="redeploy-card"><strong>重新部署中</strong><b id="redeploy-count">12.0 秒</b><div class="redeploy-bar"><i id="redeploy-fill"></i></div><small>坦克将在后方重新装填并返回战场</small></div></div>
+<div id="redeploy-fade" class="redeploy-fade" aria-hidden="true"></div>
+
+<div id="pause-overlay" class="modal-overlay" hidden aria-label="暂停菜单">
+<div class="modal-card">
+<small>PAUSE · 战局暂停</small>
+<h2>对战已暂停</h2>
+<div class="modal-section">
+<span>敌军难度</span>
+<div id="pause-difficulty-pills" class="pill-group" role="radiogroup" aria-label="调整敌军难度"></div>
 </div>
-<div id="lineup" aria-label="本局双方编组"><span id="friendly-line"></span><span id="enemy-line"></span></div>
-<div class="instruments"><div><small>我方存活</small><b id="friends">3 / 3</b></div><div><small>敌方存活</small><b id="hostiles">3 / 3</b></div><div><small>得分</small><b id="score">00000</b></div><div id="score-track" hidden><small>积分 · 目标 <b id="score-goal">1000</b></small><div class="score-bar"><i id="score-fill-friendly"></i><i id="score-fill-enemy"></i></div><b id="score-split">0 : 0</b></div></div>
-<div class="touch" aria-label="触屏驾驶"><div class="dpad"><button data-key="up" aria-label="前进">↑</button><button data-key="left" aria-label="左转">↶</button><button data-key="down" aria-label="倒车">↓</button><button data-key="right" aria-label="右转">↷</button></div><button class="fire" data-key="fire">开火</button></div>
+<div class="modal-actions">
+<button type="button" id="resume-btn" class="btn-primary">继续对战</button>
+<button type="button" id="restart" disabled>重新开局</button>
+<button type="button" id="edit-roster" disabled title="返回编组面板调整双方坦克">调整阵营与编组</button>
+<div class="modal-subactions">
+<button type="button" id="pause-hotkeys">快捷键</button>
+<button type="button" id="pause-manual">说明与署名</button>
+</div>
+</div>
+</div>
+</div>
+
+<div id="result-overlay" class="modal-overlay" hidden aria-label="战局结算">
+<div class="modal-card">
+<small>AFTER ACTION · 战局结算</small>
+<h2 id="result-title">我方胜利</h2>
+<p id="result-detail"></p>
+<div id="result-stats" class="result-stats"></div>
+<div class="modal-actions">
+<button type="button" id="result-rematch" class="btn-primary">再战一局</button>
+<button type="button" id="result-lobby">调整阵营与模式</button>
+<button type="button" id="result-title-btn" class="ghost-btn">返回封面</button>
+</div>
+</div>
+</div>
+
+<div id="hotkeys" class="hotkeys" hidden aria-label="快捷键"><div class="hotkey-card"><header><strong>快捷键</strong><button type="button" id="hotkeys-close" title="关闭快捷键表 (H)">关闭 H</button></header><div id="hotkeys-body"></div><p class="hotkey-note">Esc 只用于释放鼠标，不绑定任何功能；全屏请用 F。</p></div></div>
+</div>
 </section>
-<div class="lower"><div class="instructions"><p class="desktop"><b>驾驶</b> W / S 前进倒车，A / D 转向。<b>炮塔</b> 拖动画面或用 Q / E 转动，左键或空格开火。「鼠标环视」可连续转头。<b>弹道</b> 炮弹受重力下坠且开火有后坐力上跳，远距参考测距与 100 / 200 米刻度抬高瞄准，停车稳炮可收窄散布圈。R 提前补弹，V 切换镜头，Z 远望，M 放大地图，L 开关鼠标环视，F 切换全屏，P 暂停，H 快捷键表。Esc 只用来释放鼠标，不绑定任何功能。</p><p class="mobile"><b>驾驶</b> 使用方向键前进、倒车和转向。滑动画面转动炮塔，按住「开火」射击，点「补弹」提前补满。</p>
+</main>
+
+<dialog id="field-manual" aria-label="操作说明与模型署名">
+<div class="manual-head">
+<h2>战地手册 · 操作说明与模型署名</h2>
+<button type="button" id="manual-close">关闭</button>
+</div>
+<div class="manual-body">
+<div class="instructions">
+<p class="desktop"><b>驾驶</b> W / S 前进倒车，A / D 转向车体。<b>炮塔</b> 拖动画面或用 Q / E 转动，左键或空格开火。「鼠标环视」可连续转头。<b>弹道</b> 炮弹受重力下坠且开火有后坐力上跳，远距参考测距与 100 / 200 米刻度抬高瞄准，停车稳炮可收窄散布圈。R 提前补弹，V 切换镜头，Z 远望，M 放大地图，L 开关鼠标环视，F 切换全屏，P 暂停，H 快捷键表。Esc 只用来释放鼠标，不绑定任何功能。</p>
+<p class="mobile"><b>驾驶</b> 使用方向键前进、倒车和转向。滑动画面转动炮塔，按住「开火」射击，点「补弹」提前补满。</p>
 <p><b>装甲</b> 分部位与倾角判定：车体首上与炮盾正面极易未击穿或跳弹；履带与车体首下较易击穿并减速（履带断履 / 传动受震）；车尾动力舱最易击穿且冒烟减速（扣 1.5 格）；炮塔受击减慢转炮。准星中心色提示击穿概率（绿高 / 黄中 / 红低），命中后准星与落点均有即时反馈，未击穿与跳弹扣 0 格。</p>
-<p><b>模式</b> 默认「复活模式」：双方车辆被击毁后约 12 秒回到战场，积分先到 600 分者获胜；履带命中会让车辆彻底趴窝（仍可转炮开火），炮弹击穿后可能引爆殉爆，装甲整体比经典模式薄。选「经典模式」则维持旧规则：装甲、履带减速与歼灭制胜不变。</p></div><div><button id="restart" disabled>重新开局</button></div></div>
-<details class="model-credits"><summary>车辆模型与署名</summary>
+<p><b>模式</b> 默认「复活模式」：双方车辆被击毁后约 12 秒回到战场，积分先到目标分数者获胜；履带命中会让车辆彻底趴窝（仍可转炮开火），炮弹击穿后可能引爆殉爆，装甲整体比经典模式薄。选「经典模式」则维持旧规则：装甲、履带减速与歼灭制胜不变。</p>
+</div>
+<div class="model-credits">
+<h3>车辆模型与署名</h3>
 <p>以下九款外观模型取自 Sketchfab，均采用 <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>，对战版调整了网格精度、贴图尺寸和活动件，另为 M4 添加涂装；M26 潘兴由本项目 Blender 源码原创构建。</p>
 <ul>
 <li>M4 谢尔曼 · Dezryelle · <a href="https://sketchfab.com/3d-models/low-poly-m4-early-19f4f2295b6044c88a716ca371f3e502">Low Poly M4 Early</a></li>
@@ -95,5 +247,8 @@
 <li>KV-2 · Comrade1280 · <a href="https://sketchfab.com/3d-models/kv-2-heavy-tank-1940-ba8b84d78c0a42038cf2eaa4210ef296">KV-2 Heavy Tank 1940</a></li>
 </ul>
 <p>主炮实录底音取自美国西点军校军乐团公有领域录音 <a href="https://commons.wikimedia.org/wiki/File:01_Salute_Cannon_Reveille.ogg">01 Salute Cannon Reveille</a>，经变调采样与冲击波叠加生成 75 mm 与 88 mm 炮声。</p>
-</details>
-</main><audio id="foley-bank" src="runtime/bocage/orchard-foley.flac" preload="none" hidden></audio><audio id="score-audio" src="runtime/bocage/orchard-watch.mp3" preload="none" hidden></audio><script type="module" src="lib/orchard-play.mjs"></script></body></html>
+</div>
+</div>
+</dialog>
+
+<audio id="foley-bank" src="runtime/bocage/orchard-foley.flac" preload="none" hidden></audio><audio id="score-audio" src="runtime/bocage/orchard-watch.mp3" preload="none" hidden></audio><script type="module" src="lib/orchard-play.mjs"></script></body></html>

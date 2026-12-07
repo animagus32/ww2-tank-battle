@@ -1,6 +1,6 @@
 {
   "core_repo": "ww2-fleet-core",
-  "core_version": "core-0a359d7dffcb",
+  "core_version": "963a9d3b18f3304048e56e1fd21dfba096a7931a",
   "files": {
     "lib/fleet-exhibit/model_pick.js": {
       "sha256": "fc9c5e17b3ca404aae28fbc414cb6db32e112b153220c402182bea3287fc394d",
@@ -11,8 +11,8 @@
       "bytes": 5805
     },
     "lib/i18n/en.mjs": {
-      "sha256": "095fa9b6060e8d5cfd3ec557b78326937808d297687bc792a3e6fe41f5249d9f",
-      "bytes": 111165
+      "sha256": "65c5b1e4ba83ef5bdecb8733c927ad4feef8d0f228d9db812162ef65d651aae8",
+      "bytes": 116411
     },
     "lib/i18n/language.css": {
       "sha256": "4c5f45e8df29c8a526ac971f68ba3015c0d04278ad70b06d25d0ab603e825a44",
@@ -23,8 +23,8 @@
       "bytes": 100
     },
     "lib/i18n/translate.mjs": {
-      "sha256": "8c8adf25c1830ed5cab3c4c44eabe56f135a8b84c1209ef0ad59ed6379322e79",
-      "bytes": 6352
+      "sha256": "12cdfd4a25650dd9483d8149ff662846269cbebe126cda171ce2ce920cb3758e",
+      "bytes": 6560
     },
     "runtime/vendor/fleet-three.mjs": {
       "sha256": "6b57e193d56191976114d608e3d0f41c04fe4ed59c513042e3b578d7cf19f6a6",
