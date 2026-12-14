@@ -3,43 +3,102 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title data-en="二战坦克大战 · 诺曼底果园与苏州河防线">二战坦克大战 · 诺曼底果园与苏州河防线</title>
-    <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="lib/i18n/language.css">
-    <style>
-        main{max-width:52rem;margin:auto;padding:clamp(24px,6vw,64px) 20px;color:#23302e;background:#f7f5ee}
-        nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:14px;margin-top:24px}
-        nav a{display:block;padding:18px;color:inherit;text-decoration:none;border:1px solid #acb3a9;background:#faf8f1}
-        nav a:hover,nav a:focus-visible{background:#e4e4d7}
-        nav strong,nav span{display:block}
-        nav span{font-size:.9rem;margin-top:.35rem;color:#435755}
-        p.lead{margin:18px 0 0;line-height:1.7;color:#3c4c4a}
-        p.back{margin-top:34px;font-size:.9rem}
-        p.back a{color:#2c4a46}
-        h2{margin:38px 0 0;font-size:1.1rem}
-        ul.repos{margin:12px 0 0;padding-left:1.1rem;line-height:1.9}
-        ul.repos a{color:#2c4a46}
-    </style>
+    <title data-en="WWII Tank Battle · Normandy Orchard and Suzhou Creek">二战坦克大战 · 诺曼底果园与苏州河防线</title>
+    <meta name="description" content="驾驶 17 款战车，穿行于 6 张地图。随时切换俯视指挥，带领小队争夺据点。">
+    <meta name="theme-color" content="#111516">
+    <link rel="icon" href="runtime/home/mark.svg">
+    <link rel="stylesheet" href="lib/home.css">
     <script defer src="lib/i18n/bind.js" data-language-page></script>
+    <script defer src="lib/home.js"></script>
 </head>
-<body>
+<body class="land">
+    <header class="mast">
+        <div class="frame">
+            <a class="brand" href="index.html">
+                <img alt="" width="59" height="36" src="runtime/home/mark.svg">
+                <span data-en="WWII Tanks">二战坦克</span>
+            </a>
+            <nav id="navigation" aria-label="主要导航" data-en-aria-label="Main navigation">
+                <a href="tank-battle.html" data-en="Tank Battle">坦克大战</a>
+                <a href="shanghai.html" data-en="Shanghai">淞沪会战</a>
+                <a href="tank-race.html" data-en="Moulin Rally">磨坊拉力赛</a>
+                <a href="tank-exhibit.html" data-en="Armor Gallery">装甲图鉴</a>
+                <a class="other-site" href="https://animagus32.github.io/ww2-fleet-core/" data-en="WWII Fleets">二战舰队</a>
+            </nav>
+            <div class="tools">
+                <a class="switch-site" href="https://animagus32.github.io/ww2-fleet-core/">
+                    <span data-en="WWII Fleets">二战舰队</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg>
+                </a>
+                <button class="language" type="button" data-language-switch lang="en" aria-label="Switch to English" hidden>English</button>
+                <button class="toggle" type="button" aria-expanded="false" aria-controls="navigation" aria-label="导航菜单" data-en-aria-label="Navigation menu" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20M2 12h20M2 18h20"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
     <main>
-        <div class="home-heading"><h1 data-en="WWII Tank Battle · Normandy Orchard and Suzhou Creek">二战坦克大战 · 诺曼底果园与苏州河防线</h1><button type="button" class="language-switch" data-language-switch lang="en" aria-label="Switch to English" hidden>English</button></div>
-        <p class="lead" data-en="Drive 17 armored vehicles across six maps in Orchard Defense or defend Suzhou Creek in an alternate 1937 Shanghai. Explore the 3D exhibit, race in the rally or watch a 54-second orchard encounter.">在诺曼底果园的 6 张战场上驾驶 17 款装甲车辆，或进入架空的 1937 年上海守卫苏州河。另有装甲展览、竞速和 54 秒果园遭遇短片。</p>
-        <nav aria-label="页面" data-en-aria-label="Pages">
-            <a href="bocage.html"><strong data-en="Orchard Crossroads · Tank Encounter">果园路口 · 坦克遭遇战</strong><span data-en="Eight tanks on two lanes in a 54-second film">八辆坦克沿双路推进 · 54 秒交锋</span></a>
-            <a href="tank-battle.html"><strong data-en="Orchard Defense · Tank Battle">果园防线 · 坦克对战</strong><span data-en="17 WWII armored vehicles across 6 nations, 1v1–6v6 battles on 6 maps">美/德/苏/意/英/法 17 款装甲车辆 1v1–6v6 对战，6 张可切换战场</span></a>
-            <a href="shanghai.html"><strong data-en="Shanghai · Suzhou Creek Defense">淞沪会战 · 苏州河防线</strong><span data-en="Lead three tanks across three bridges in a four-point match. Also includes a four-stage campaign and classic five-wave defense.">驾驶三车跨越三座桥，争夺苏州河两岸四处据点。另有四关连续战役和经典五波。</span></a>
-            <a href="tank-exhibit.html"><strong data-en="Orchard Armor · Tank Exhibit">果园装甲 · 坦克展览</strong><span data-en="Inspect the 17 vehicles, turrets, tracks and firing demos">十七款装甲车辆、炮塔、履带与主炮试射</span></a>
-            <a href="tank-race.html"><strong data-en="Moulin Rally · Tank Racing">磨坊拉力赛 · 坦克竞速</strong><span data-en="Race four tanks over three laps with nitro strips and arcade cannons">四辆坦克在磨坊环线竞速三圈，沿途补充氮气、开炮超车</span></a>
-        </nav>
-        <h2 data-en="Modelling notes">建模说明</h2>
-        <ul class="repos">
-            <li><a href="https://github.com/animagus32/ww2-tank-battle/blob/main/tools/blender/shanghai/README.md">Shanghai · Suzhou Creek modeling notes</a> · <a href="https://github.com/animagus32/ww2-tank-battle/blob/main/tools/blender/shanghai/README.zh-CN.md">中文</a></li>
-<li><a href="https://github.com/animagus32/ww2-tank-battle/blob/main/tools/blender/bocage/README.md">Normandy orchard · tank and scene modelling notes</a> · <a href="https://github.com/animagus32/ww2-tank-battle/blob/main/tools/blender/bocage/README.zh-CN.md">中文</a></li>
-<li><a href="https://github.com/animagus32/ww2-tank-battle/blob/main/参考模型/Sketchfab-坦克/README.md">Sketchfab tank reference models and licences</a> · <a href="https://github.com/animagus32/ww2-tank-battle/blob/main/参考模型/Sketchfab-坦克/README.zh-CN.md">中文</a></li>
-        </ul>
-        <p class="back"><a href="https://animagus32.github.io/ww2-fleet-core/" data-en="← All WWII Fleets scenes">← 二战舰队全部场景</a></p>
+        <section class="feature" aria-labelledby="headline">
+            <div class="art"><img src="runtime/home/land/orchard.webp" alt="" fetchpriority="high"></div>
+            <div class="frame">
+                <h1 id="headline" data-en="Tank Battle">坦克大战</h1>
+                <p data-en="Drive one of 17 armored vehicles and lead your platoon on six maps, from Normandy to Yanxi Ferry.">驾驶 17 款战车，穿行于 6 张地图。随时切换俯视指挥，带领小队争夺据点。</p>
+                <div class="actions">
+                    <a class="primary" href="tank-battle.html">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 21 12 6 21Z"/></svg>
+                        <span data-en="Play now">开始对战</span>
+                    </a>
+                    <button class="secondary" type="button" aria-haspopup="dialog" aria-controls="maps" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg><span data-en="Choose a map">选择地图</span></button>
+                </div>
+            </div>
+        </section>
+        <section class="collection frame" aria-labelledby="more">
+            <div class="section-head">
+                <h2 id="more" data-en="Explore">更多玩法</h2>
+                <a class="download" href="https://github.com/animagus32/ww2-tank-battle/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m-6-6 6 6 6-6M3 15v6h18v-6"/></svg><span data-en="Downloads">离线下载</span></a>
+            </div>
+            <div class="destinations">
+                <a class="scene" href="shanghai.html"><img src="runtime/shanghai/cover.webp" alt=""><div><h3 data-en="Shanghai">淞沪会战</h3><p data-en="Contest both banks of Suzhou Creek">争夺苏州河两岸的四处据点</p></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+                <a class="scene" href="tank-race.html"><img src="runtime/home/land/rally.webp" alt=""><div><h3 data-en="Moulin Rally">磨坊拉力赛</h3><p data-en="Four tanks, three laps">四辆坦克，三圈竞速</p></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+                <a class="scene" href="tank-exhibit.html"><img src="runtime/home/land/armor.webp" alt=""><div><h3 data-en="Armor Gallery">装甲图鉴</h3><p data-en="Explore 17 vehicles in 3D">近看 17 款战车的三维模型</p></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></a>
+            </div>
+        </section>
     </main>
+    <footer>
+        <div class="frame">
+            <div class="foot-links">
+                <a href="bocage.html" data-en="Orchard Crossroads · 54s film">果园路口 · 54 秒短片</a>
+                <a href="https://animagus32.github.io/ww2-fleet-core/" data-en="WWII Fleets">二战舰队</a>
+                <a class="source" href="https://github.com/animagus32/ww2-tank-battle">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6 1 12l6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>
+                    GitHub
+                </a>
+            </div>
+            <details>
+                <summary data-en="Models and sources">建模与资料</summary>
+                <ul>
+                    <li><a lang="zh-CN" href="https://github.com/animagus32/ww2-tank-battle/blob/main/tools/blender/shanghai/README.zh-CN.md">淞沪会战 · 苏州河防线建模说明</a><a lang="en" href="https://github.com/animagus32/ww2-tank-battle/blob/main/tools/blender/shanghai/README.md">Shanghai · Suzhou Creek modeling notes</a></li>
+                    <li><a lang="zh-CN" href="https://github.com/animagus32/ww2-tank-battle/blob/main/tools/blender/bocage/README.zh-CN.md">诺曼底果园 · 坦克与场景建模说明</a><a lang="en" href="https://github.com/animagus32/ww2-tank-battle/blob/main/tools/blender/bocage/README.md">Normandy orchard · tank and scene modelling notes</a></li>
+                    <li><a lang="zh-CN" href="https://github.com/animagus32/ww2-tank-battle/blob/main/参考模型/Sketchfab-坦克/README.zh-CN.md">Sketchfab 坦克参考模型与许可</a><a lang="en" href="https://github.com/animagus32/ww2-tank-battle/blob/main/参考模型/Sketchfab-坦克/README.md">Sketchfab tank reference models and licences</a></li>
+                </ul>
+            </details>
+        </div>
+    </footer>
+    <dialog id="maps" aria-labelledby="map-heading">
+        <form method="dialog" class="section-head">
+            <h2 id="map-heading" data-en="Choose a map">选择地图</h2>
+            <button aria-label="关闭" data-en-aria-label="Close" autofocus>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+            </button>
+        </form>
+        <div class="map-grid">
+            <a href="tank-battle.html?map=town"><img src="runtime/home/land/town.webp" alt="" loading="lazy"><span data-en="Normandy Town">诺曼底小镇</span></a>
+            <a href="tank-battle.html?map=station"><img src="runtime/home/land/station.webp" alt="" loading="lazy"><span data-en="Rail Yard">铁路道口站场</span></a>
+            <a href="tank-battle.html?map=quayside"><img src="runtime/home/land/quayside.webp" alt="" loading="lazy"><span data-en="Quayside Market">河埠集市</span></a>
+            <a href="tank-battle.html?map=windmill"><img src="runtime/home/land/windmill.webp" alt="" loading="lazy"><span data-en="Windmill Hills">风车丘陵</span></a>
+            <a href="tank-battle.html?map=airfield"><img src="runtime/home/land/airfield.webp" alt="" loading="lazy"><span data-en="Grass Airfield">草地野战机场</span></a>
+            <a href="tank-battle.html?map=yanxi"><img src="runtime/home/land/yanxi.webp" alt="" loading="lazy"><span data-en="Yanxi Ferry">砚溪渡</span></a>
+        </div>
+    </dialog>
 </body>
 </html>
