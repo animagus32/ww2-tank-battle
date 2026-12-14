@@ -1,0 +1,181 @@
+/* Conquest briefing and the three-vehicle command overlay */
+body:not(.team) .sitePoint {display:none}
+#landmarks {position:fixed;inset:0;pointer-events:none}
+.titlePin,.sitePoint,.badge {
+    --owner:#f5deb4;display:flex;align-items:center;gap:7px;color:var(--paper);
+    font:600 13px/1.3 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+    background:#102021e8;border:1px solid #f8e4ba63;border-radius:2px;white-space:nowrap;
+    box-shadow:0 3px 10px #0c0e1040
+}
+.titlePin,.sitePoint {position:absolute;transform:translate(-50%,-100%);padding:5px 9px 5px 5px;min-height:29px}
+.titlePin {padding:6px 12px 6px 6px;letter-spacing:.07em;margin-top:-20px}
+.titlePin::after,.sitePoint::after {content:"";position:absolute;top:100%;left:50%;width:1px;height:21px;background:var(--owner)}
+.titlePin::before {content:"";position:absolute;top:calc(100% + 19px);left:calc(50% - 3px);height:7px;width:7px;
+    transform:rotate(45deg);box-shadow:0 0 0 2px #3f3020;background:#ffda95}
+.titlePin b,.sitePoint b,.badge b {display:grid;place-items:center;background:var(--owner);color:#1c2422;
+    border-radius:1px;width:22px;height:22px;font:700 16px/1 Georgia,serif;letter-spacing:0}
+#title:lang(en) #modes button {font-size:13px}
+.team #title:lang(en) .chapter h2 {font-size:clamp(18px,1.82vw,25px);letter-spacing:0}
+.team #title #chapter {font-size:14px}
+.team #briefing {margin:19px 0 14px}
+.team #record {color:var(--gold)}
+#lineup {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+#lineup div {display:grid;justify-items:center;align-content:end;padding:5px 0 6px;border-block:1px solid var(--line);
+    background:linear-gradient(135deg,#efe2b906,#ffd99216);font-size:12px;color:#dddccf}
+#lineup div:nth-child(2){color:var(--gold);border-color:#e7c6848f;background:linear-gradient(135deg,#eed3a40c,#dda54f29)}
+#lineup img {width:92%;height:clamp(40px,7vh,62px);object-fit:contain;filter:drop-shadow(0 3px 3px #07100d)}
+#manual h3 {color:var(--gold);font:600 18px var(--serif);margin:21px 0 0}
+#scoreboard {position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2;
+    --blue:#8be8d7;--red:#ff9583;font-variant-numeric:tabular-nums;pointer-events:none}
+.race {width:clamp(330px,33vw,492px);display:grid;grid-template-columns:1fr 90px 1fr;align-items:center;padding:6px 15px;gap:14px;
+    border:1px solid #e2dbbb49;border-radius:3px;background:linear-gradient(100deg,#163232f7,#0e1b1df7 45% 55%,#34231ef7);
+    box-shadow:0 3px 12px #060d1038}
+.counter,.side {display:grid;color:var(--blue);line-height:1.15}
+.counter {text-align:center;color:var(--paper)}
+.counter b,.side b {font:650 21px/1.05 'Avenir Next',ui-monospace,monospace}
+.counter small {color:var(--gold);font-size:11px;margin-top:2px;letter-spacing:.04em}
+.side {grid-template-columns:auto 1fr;align-items:center;gap:5px;font-size:12px}
+.side b {text-align:right}
+.side i {grid-column:1/-1;background:#fff2;height:4px}
+.side em {display:block;height:100%;background:currentColor;transform-origin:right}
+.theirs {color:var(--red);direction:rtl}
+.theirs b {text-align:left;direction:ltr}
+.theirs em {transform-origin:left}
+#sites {display:flex;justify-content:center;width:max-content;gap:4px;margin:6px auto 0}
+#sites .badge {pointer-events:auto;position:relative;padding:4px 8px 5px 4px;min-height:30px;font-size:12px;gap:5px}
+.sitePoint {pointer-events:auto;margin-top:-8px;padding-bottom:6px}
+.sitePoint::after {height:10px}
+.sitePoint:disabled,.badge:disabled {pointer-events:none!important;opacity:1}
+[data-owner=ally] {--owner:#8be8d7;border-color:#8be8d798}
+[data-owner=enemy] {--owner:#ff9583;border-color:#ff95839e}
+[data-owner=contested] {--owner:#ffd471;border-color:#ffc153;box-shadow:0 0 0 2px #cf873553;background:#533318e8}
+.badge i,.sitePoint i {position:absolute;bottom:0;left:0;right:0;height:2px;transform-origin:left;background:var(--owner)}
+[data-side=ally] i {background:#8be8d7}
+[data-side=enemy] i {background:#ff9583}
+.team #notice {top:114px}
+.team #roster small {display:block;line-height:1.4;white-space:nowrap;font-size:12px}
+.team #roster button:disabled {opacity:.86;color:#ffda97}
+.team #roster button:disabled img {opacity:.45;filter:grayscale(1)}
+.team #mapBox {width:clamp(135px,13.6vw,200px);z-index:3;box-shadow:0 3px 12px #0b171746}
+#mapToggle {border:none;color:var(--paper);font-size:12px;line-height:1.2;padding:4px;min-height:25px;width:100%;border-radius:0}
+#mapBox.expanded {display:block;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(85vw,63vh,550px);
+    padding:8px;z-index:6;background:#101e1ff7;border:1px solid #f7dda897;box-shadow:0 0 0 120vmax #071516a0}
+#mapBox.expanded #mapToggle {min-height:35px;font-size:14px;color:var(--gold)}
+#mapBox.expanded #mapKey {display:block;padding-top:6px}
+#selectionBox {position:fixed;pointer-events:none;background:#97ecce24;border:1px solid #aaffdc;
+    box-shadow:inset 0 0 10px #9dffe528,0 0 0 1px #1628277a;z-index:2}
+.team .actions button {padding-inline:10px}
+.team #regroup {color:#98e7cf}
+.team #command {z-index:2}
+.team #playback {max-width:min(67vw,780px)}
+.team #mapBox.expanded #radar {width:100%}
+@media(min-width:1100px) and (min-height:680px) and (pointer:fine){
+    .team[data-camera=drive] #command {width:min(38vw,500px)}
+}
+@media(max-width:1099px){
+    .team #command {display:flex;flex-direction:column;gap:6px;padding:8px 10px}
+    .team #selection {width:100%;display:flex;align-items:center}
+    .team #selection .bar {flex:1}
+    .team .actions {gap:4px;width:100%}
+    .team .actions button {flex:1;min-height:30px;padding:4px 7px;font-size:12px}
+    .team #hint {font-size:11px}
+    .team #roster button {width:72px}
+    .team #roster img {width:51px;height:26px}
+    .team #mapBox:not(.expanded) {width:112px}
+    .team #scoreboard {top:13px}
+    .race {width:311px;gap:6px;grid-template-columns:1fr 76px 1fr;padding:6px 9px}
+    #sites .badge {padding:4px 6px;font-size:11px}
+    .side b,.counter b {font-size:18px}
+    .team #notice {top:108px}
+}
+@media(max-width:880px){
+    .team #scoreboard {top:9px}
+    .team #mapBox:not(.expanded) {top:151px;bottom:auto;width:89px}
+    .team header button,.team header a {padding:5px 7px;font-size:11px}
+    #sites .badge span {display:none}
+    .team #command {max-width:96vw}
+    .team #roster small {font-size:11px}
+    .team #landmarks {display:none}
+    #title:lang(en) #modes button {font-size:12px}
+}
+@media(max-width:740px){
+    .team #scoreboard {top:46px}
+    .race {width:min(340px,95vw);padding:4px 9px}
+    .side b,.counter b {font-size:16px}
+    .counter small {font-size:10px}
+    .team #cameras,.team #time {top:94px}
+    .team #cameras button,.team #time button {min-height:26px}
+    .team #cameras #bridge {display:none}
+    .team #lenses {position:absolute;top:calc(100% + 4px);left:0;margin:0}
+    .team #sites {margin-top:5px;gap:3px}
+    #sites .badge {padding:4px;min-height:26px}
+    .badge b {width:18px;height:18px;font-size:13px}
+    .team #notice {top:128px;max-width:50%;font-size:11px;text-align:center;white-space:normal}
+    .team #roster {top:171px;left:2%;transform:none;display:grid;grid-template-columns:1fr}
+    .team #roster button {width:54px;padding:3px 4px}
+    .team #roster img {width:38px;height:21px}
+    .team #roster small {font-size:10px}
+    .team #mapBox:not(.expanded) {top:170px;width:76px}
+    .team #mapToggle {font-size:10px}
+    .team #command {width:96%;padding:5px;gap:3px}
+    .team #command .actions {display:flex;flex-wrap:wrap}
+    .team #command .actions button {font-size:11px;padding:4px 5px}
+    .team #command:lang(en) .actions button {font-size:10px}
+    .team #playback {width:95%;max-width:95%}
+    .sitePoint {font-size:10px;padding:3px}
+    .sitePoint span {display:none}
+    .sitePoint b {width:19px;height:19px;font-size:13px}
+    .team #title {bottom:4%}
+    .team #briefing {margin:12px 0}
+    .team #lineup {margin-bottom:9px}
+    .team #lineup div {font-size:11px;padding:3px 0}
+    .team #lineup img {height:38px}
+    .team #title:lang(en) .chapter h2 {font-size:19px}
+    .team #hour {font-size:12px}
+    .team #record {font-size:11px;letter-spacing:.02em}
+}
+@media(max-height:700px){
+    .team #lineup {display:none}
+    .team #briefing {margin:12px 0}
+    .team #title h1 {margin:3px 0 9px;font-size:49px}
+    .team #title #record {letter-spacing:0}
+}
+@media(max-height:560px){
+    .team #roster {top:112px;transform:none;gap:3px}
+    .team #roster button {width:53px;padding:3px}
+    .team #roster img {display:none}
+    .sitePoint span {display:none}
+    .sitePoint {padding:3px}
+    .team .service {text-indent:-9999px;width:18px;min-width:18px;min-height:18px;height:18px}
+    .team .service::after {content:'+';text-indent:0;position:absolute;inset:0;line-height:16px}
+    .team #roster small {margin-left:10px;font-size:10px}
+    .team #roster b {left:2px}
+    .team #selection {font-size:11px}
+    .team #notice {top:98px}
+    .team #command {gap:2px;padding:3px 5px}
+    .team #mapBox:not(.expanded) {display:block;width:65px;top:110px}
+    .team #mapBox:not(.expanded) #radar {display:none}
+    .team #title h1 {font-size:36px}
+    .team #briefing {margin:6px 0}
+    .team #title #brief {font-size:12px;line-height:1.35;margin-block:5px}
+    .team #title #record {font-size:10px}
+    .team #modes button {min-height:25px;padding:3px 2px}
+    .team #difficulty {margin-bottom:3px}
+}
+
+.team .service {z-index:0}
+.team #markers .sitePoint {z-index:1}
+.team #markers .friendly {z-index:2}
+.team #roster,.team #cameras,.team #time {z-index:3}
+.team #controls:has(.expanded) :is(#touch,#command,#scoreboard,#roster,#notice,#lenses,#playback) {visibility:hidden}
+.team #controls:has(.expanded) #markers {opacity:.3;visibility:hidden}
+.team #controls:has(.expanded) .service {pointer-events:none}
+@media(max-width:1100px) and (min-width:881px){
+    .team #landmarks {display:none}
+}
+@media(max-width:380px){
+    .team #sites {gap:1px}
+    #sites .badge {padding:3px}
+    .team #cameras button,.team #time button {padding-inline:4px;font-size:11px}
+    .team #lenses #center {position:absolute;top:calc(100% + 4px);left:0}
+}

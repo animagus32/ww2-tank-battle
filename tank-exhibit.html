@@ -34,7 +34,7 @@
 <section id="stage" aria-label="坦克三维展览">
     <img id="cover" src="runtime/bocage/bocage-encounter.webp" alt="诺曼底乡道上的美德两军坦克" fetchpriority="high">
     <canvas id="gallery" hidden tabindex="0" aria-label="三维坦克藏品，可拖动旋转，滚轮或双指缩放，点击炮塔或炮管可试射"></canvas>
-    <div id="intro"><p>诺曼底　／　1944 年夏</p><h1>装甲图鉴</h1><div class="sub">十款二战参战坦克三维检视</div><button id="enter" type="button">浏览三维模型　→</button></div>
+    <div id="intro"><p>诺曼底　／　1944 年夏</p><h1>装甲图鉴</h1><div class="sub">十七款二战装甲车辆三维检视</div><button id="enter" type="button">浏览三维模型　→</button></div>
     <div id="gallery-ui" hidden>
         <div class="topbar">
             <label>观察位置 <select id="lens"></select></label>
@@ -67,7 +67,7 @@
     <output id="loading" hidden>正在打开模型…</output>
 </section>
 <section class="drawer" aria-label="参战坦克藏品">
-    <div class="drawer-heading"><h2>装甲藏品</h2><span>美军三款 · 德军三款 · 苏军三款 · 意军一款</span></div>
+    <div class="drawer-heading"><h2>装甲藏品</h2><span>美军四款 · 德军四款 · 苏军三款 · 意军一款 · 英军三款 · 法军两款</span></div>
     <div id="cards">
         <button type="button" class="card" data-id="sherman" aria-pressed="false"><img src="runtime/bocage/garage/sherman.webp" alt=""><span><strong>M4 谢尔曼</strong><small>美军 · 中型</small></span></button>
         <button type="button" class="card" data-id="chaffee" aria-pressed="false"><img src="runtime/bocage/garage/chaffee.webp" alt=""><span><strong>M24 霞飞</strong><small>美军 · 轻型</small></span></button>
@@ -79,12 +79,20 @@
         <button type="button" class="card" data-id="kv1" aria-pressed="false"><img src="runtime/bocage/garage/kv1.webp" alt=""><span><strong>KV-1E</strong><small>苏军 · 重型</small></span></button>
         <button type="button" class="card" data-id="kv2" aria-pressed="false"><img src="runtime/bocage/garage/kv2.webp" alt=""><span><strong>KV-2</strong><small>苏军 · 重型</small></span></button>
         <button type="button" class="card" data-id="m1542" aria-pressed="false"><img src="runtime/bocage/garage/m1542.webp" alt=""><span><strong>M15/42</strong><small>意军 · 中型</small></span></button>
+        <button type="button" class="card" data-id="greyhound" aria-pressed="false"><img src="runtime/bocage/garage/greyhound.webp" alt=""><span><strong>M8 灰狗</strong><small>美军 · 轮式侦察车</small></span></button>
+        <button type="button" class="card" data-id="sdkfz222" aria-pressed="false"><img src="runtime/bocage/garage/sdkfz222.webp" alt=""><span><strong>Sd.Kfz. 222</strong><small>德军 · 轮式侦察车</small></span></button>
+        <button type="button" class="card" data-id="humber4" aria-pressed="false"><img src="runtime/bocage/garage/humber4.webp" alt=""><span><strong>亨伯 Mk IV</strong><small>英军 · 轮式侦察车</small></span></button>
+        <button type="button" class="card" data-id="panhard178" aria-pressed="false"><img src="runtime/bocage/garage/panhard178.webp" alt=""><span><strong>潘哈德 178</strong><small>法军 · 轮式侦察车</small></span></button>
+        <button type="button" class="card" data-id="churchill7" aria-pressed="false"><img src="runtime/bocage/garage/churchill7.webp" alt=""><span><strong>丘吉尔 Mk VII</strong><small>英军 · 重型</small></span></button>
+        <button type="button" class="card" data-id="m4a2" aria-pressed="false"><img src="runtime/bocage/garage/m4a2.webp" alt=""><span><strong>M4A2 谢尔曼</strong><small>法军 · 中型</small></span></button>
+        <button type="button" class="card" data-id="staghound" aria-pressed="false"><img src="runtime/bocage/garage/staghound.webp" alt=""><span><strong>T17E1 猎鹿犬 Mk I</strong><small>英军 · 轮式侦察车</small></span></button>
     </div>
 </section>
 </main>
 <dialog id="archive">
     <div class="dialog-head"><h2>模型资料</h2><form method="dialog"><button>关闭</button></form></div>
-    <p>九款基础外观源自 Sketchfab 公开作品（CC BY 4.0），M26 潘兴由本项目 Blender 源码构建。所有车型均绑定炮塔回转、身管俯仰与后座、负重轮及左右履带动画，并为 M4 谢尔曼补绘橄榄色涂装与炮塔白星。装甲格数、机动系数及主炮表现沿用「果园防线」街机对战设定。苏军三款与意军一款属同一街机设定，未参加诺曼底战斗；KV-2 的炮塔重逾十二吨，按史实只在平地微幅回转。</p>
+    <p>展车与赛车按所属国家统一底色。涂装用于区分阵营，车号、徽记和磨损细节来自原模型。</p>
+    <p>本展览改编了十六款 Sketchfab 模型，其中 M8 灰狗沿用 CC BY-SA 4.0，其余十五款采用 CC BY 4.0。T17E1 猎鹿犬由本项目建模。各车具有独立的炮塔和行走机构。美军 M4 谢尔曼和 M26 潘兴保留原作贴图。装甲格数、机动系数及主炮表现沿用「果园防线」街机对战设定。苏军三款与意军一款属同一街机设定，未参加诺曼底战斗；KV-2 的炮塔重逾十二吨，按史实只在平地微幅回转。</p>
     <p>主炮音效以美国西点军校公有领域实录（<a href="https://commons.wikimedia.org/wiki/File:01_Salute_Cannon_Reveille.ogg" target="_blank" rel="noopener">01 Salute Cannon Reveille</a>）为底音，叠加近距冲击波与炮闩回弹合成 75 mm 与 88 mm 两种口径。</p>
     <div id="sheets"></div>
 </dialog>

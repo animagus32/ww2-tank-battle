@@ -3,21 +3,22 @@
     "name": "M4 谢尔曼",
     "tag": "M4",
     "faction": "us",
+    "cost": 14,
     "rig": "218",
-    "armor": 3,
+    "armor": 7,
     "mobility": 1,
     "engineTone": 1,
     "caliber": 75,
     "recoil": 1.95,
-    "mount": 0.0736,
-    "pivotX": 0.8924,
-    "pivotZ": 2.0148,
-    "tipX": 2.64,
-    "tipZ": 2.0106,
+    "mount": 0.0179,
+    "pivotX": 0.7496,
+    "pivotZ": 1.9337,
+    "tipX": 2.5779,
+    "tipZ": 1.9345,
     "halfLength": 2.68,
-    "halfWidth": 1.22,
-    "upperHull": 1.8216,
-    "top": 2.576,
+    "halfWidth": 1.1868,
+    "upperHull": 1.716,
+    "top": 2.3407,
     "role": "中型",
     "gunPen": 96,
     "frontSlope": 0.18,
@@ -27,14 +28,25 @@
       "rear": 32,
       "top": 24,
       "bottom": 22
-    }
+    },
+    "drive": {
+      "forwardKmh": 38,
+      "reverseKmh": 14,
+      "timeTo90": 4.7
+    },
+    "weapon": {
+      "interval": 2.2,
+      "damage": 1
+    },
+    "tipSide": -0.0
   },
   "chaffee": {
     "name": "M24 霞飞",
     "tag": "M24",
     "faction": "us",
+    "cost": 10,
     "rig": "M24",
-    "armor": 2,
+    "armor": 3,
     "mobility": 1.26,
     "engineTone": 1.15,
     "caliber": 75,
@@ -57,27 +69,37 @@
       "rear": 24,
       "top": 22,
       "bottom": 20
+    },
+    "drive": {
+      "forwardKmh": 47,
+      "reverseKmh": 18,
+      "timeTo90": 3.8
+    },
+    "weapon": {
+      "interval": 2,
+      "damage": 1
     }
   },
   "pershing": {
     "name": "M26 潘兴",
     "tag": "M26",
     "faction": "us",
+    "cost": 28,
     "rig": "M26",
-    "armor": 4,
+    "armor": 8,
     "mobility": 0.82,
     "engineTone": 0.78,
     "caliber": 90,
     "recoil": 2.3,
-    "mount": 0.22,
-    "pivotX": 1.15,
-    "pivotZ": 2.02,
-    "tipX": 4.9,
-    "tipZ": 2.02,
+    "mount": 0.5174,
+    "pivotX": 0.9919,
+    "pivotZ": 1.9674,
+    "tipX": 5.0219,
+    "tipZ": 1.9583,
     "halfLength": 2.95,
     "halfWidth": 1.56,
-    "upperHull": 1.6,
-    "top": 2.66,
+    "upperHull": 1.5201,
+    "top": 2.4688,
     "role": "重型",
     "gunPen": 132,
     "frontSlope": 0.2,
@@ -87,14 +109,25 @@
       "rear": 46,
       "top": 28,
       "bottom": 26
-    }
+    },
+    "drive": {
+      "forwardKmh": 32,
+      "reverseKmh": 12,
+      "timeTo90": 7
+    },
+    "weapon": {
+      "interval": 3.4,
+      "damage": 1.5
+    },
+    "tipSide": -0.0
   },
   "panzer4": {
     "name": "四号坦克",
     "tag": "Pz IV",
     "faction": "de",
+    "cost": 11,
     "rig": "413",
-    "armor": 2,
+    "armor": 5,
     "mobility": 1,
     "engineTone": 0.86,
     "caliber": 75,
@@ -117,14 +150,24 @@
       "rear": 28,
       "top": 24,
       "bottom": 22
+    },
+    "drive": {
+      "forwardKmh": 37,
+      "reverseKmh": 12,
+      "timeTo90": 5
+    },
+    "weapon": {
+      "interval": 2.5,
+      "damage": 1.25
     }
   },
   "tiger1": {
     "name": "虎 I",
     "tag": "Tiger I",
     "faction": "de",
+    "cost": 21,
     "rig": "TigerI",
-    "armor": 4,
+    "armor": 8,
     "mobility": 0.78,
     "engineTone": 0.72,
     "caliber": 88,
@@ -147,14 +190,24 @@
       "rear": 42,
       "top": 28,
       "bottom": 26
+    },
+    "drive": {
+      "forwardKmh": 30,
+      "reverseKmh": 11,
+      "timeTo90": 7.5
+    },
+    "weapon": {
+      "interval": 3.6,
+      "damage": 1.5
     }
   },
   "tiger2": {
     "name": "虎 II · 虎王",
     "tag": "Tiger II",
     "faction": "de",
+    "cost": 32,
     "rig": "TigerII",
-    "armor": 5,
+    "armor": 10,
     "mobility": 0.67,
     "engineTone": 0.66,
     "caliber": 88,
@@ -177,14 +230,24 @@
       "rear": 48,
       "top": 30,
       "bottom": 28
+    },
+    "drive": {
+      "forwardKmh": 26,
+      "reverseKmh": 9,
+      "timeTo90": 8.5
+    },
+    "weapon": {
+      "interval": 4.2,
+      "damage": 1.75
     }
   },
   "t34": {
     "name": "T-34-85",
     "tag": "T-34-85",
     "faction": "su",
+    "cost": 15,
     "rig": "T34",
-    "armor": 3,
+    "armor": 7,
     "mobility": 1.06,
     "engineTone": 1.02,
     "caliber": 85,
@@ -207,14 +270,24 @@
       "rear": 40,
       "top": 20,
       "bottom": 20
+    },
+    "drive": {
+      "forwardKmh": 43,
+      "reverseKmh": 13,
+      "timeTo90": 4.5
+    },
+    "weapon": {
+      "interval": 2.8,
+      "damage": 1.25
     }
   },
   "kv1": {
     "name": "KV-1E",
     "tag": "KV-1E",
     "faction": "su",
+    "cost": 19,
     "rig": "KV1",
-    "armor": 4,
+    "armor": 8,
     "mobility": 0.76,
     "engineTone": 0.74,
     "caliber": 76.2,
@@ -237,14 +310,24 @@
       "rear": 62,
       "top": 30,
       "bottom": 30
+    },
+    "drive": {
+      "forwardKmh": 27,
+      "reverseKmh": 9,
+      "timeTo90": 7.8
+    },
+    "weapon": {
+      "interval": 2.9,
+      "damage": 1
     }
   },
   "m1542": {
     "name": "M15/42",
     "tag": "M15/42",
     "faction": "it",
+    "cost": 8,
     "rig": "M1542",
-    "armor": 2,
+    "armor": 5,
     "mobility": 1.0,
     "engineTone": 0.95,
     "caliber": 47,
@@ -267,14 +350,24 @@
       "rear": 26,
       "top": 20,
       "bottom": 18
+    },
+    "drive": {
+      "forwardKmh": 34,
+      "reverseKmh": 11,
+      "timeTo90": 4.8
+    },
+    "weapon": {
+      "interval": 1.7,
+      "damage": 0.75
     }
   },
   "kv2": {
     "name": "KV-2",
     "tag": "KV-2",
     "faction": "su",
+    "cost": 29,
     "rig": "KV2",
-    "armor": 6,
+    "armor": 12,
     "mobility": 0.6,
     "engineTone": 0.62,
     "caliber": 152,
@@ -297,6 +390,314 @@
       "rear": 64,
       "top": 32,
       "bottom": 32
+    },
+    "drive": {
+      "forwardKmh": 23,
+      "reverseKmh": 8,
+      "timeTo90": 9
+    },
+    "weapon": {
+      "interval": 6,
+      "damage": 2
+    }
+  },
+  "greyhound": {
+    "name": "M8 灰狗",
+    "tag": "M8",
+    "faction": "us",
+    "cost": 6,
+    "rig": "M8",
+    "armor": 2,
+    "mobility": 1.48,
+    "engineTone": 1.24,
+    "caliber": 37,
+    "recoil": 1.12,
+    "mount": 0.13,
+    "pivotX": 0.379,
+    "pivotZ": 1.767,
+    "tipX": 2.136,
+    "tipZ": 1.767,
+    "halfLength": 2.5,
+    "halfWidth": 1.385,
+    "upperHull": 1.53,
+    "top": 2.395,
+    "role": "轮式侦察车",
+    "wheels": 6,
+    "scoutRange": 145,
+    "gunPen": 67,
+    "frontSlope": 0.12,
+    "plates": {
+      "front": 68,
+      "side": 32,
+      "rear": 22,
+      "top": 19,
+      "bottom": 16
+    },
+    "drive": {
+      "forwardKmh": 56,
+      "reverseKmh": 20,
+      "timeTo90": 3
+    },
+    "weapon": {
+      "interval": 1.5,
+      "damage": 0.75
+    }
+  },
+  "sdkfz222": {
+    "name": "Sd.Kfz. 222",
+    "tag": "Sd.Kfz. 222",
+    "faction": "de",
+    "cost": 5,
+    "rig": "Sd222",
+    "armor": 2,
+    "mobility": 1.55,
+    "engineTone": 1.34,
+    "caliber": 20,
+    "recoil": 0.85,
+    "mount": -0.145,
+    "pivotX": 0.355,
+    "pivotZ": 1.717,
+    "tipX": 1.762,
+    "tipZ": 1.717,
+    "halfLength": 2.22,
+    "halfWidth": 1.048,
+    "upperHull": 1.55,
+    "top": 1.97,
+    "role": "轮式侦察车",
+    "wheels": 4,
+    "scoutRange": 155,
+    "gunPen": 54,
+    "frontSlope": 0.12,
+    "plates": {
+      "front": 60,
+      "side": 30,
+      "rear": 20,
+      "top": 19,
+      "bottom": 16
+    },
+    "drive": {
+      "forwardKmh": 54,
+      "reverseKmh": 18,
+      "timeTo90": 2.8
+    },
+    "weapon": {
+      "interval": 0.2,
+      "damage": 0.25,
+      "magazine": 9,
+      "burst": 3,
+      "burstDelay": 0.8,
+      "reload": 3
+    }
+  },
+  "humber4": {
+    "name": "亨伯 Mk IV",
+    "tag": "Humber IV",
+    "faction": "gb",
+    "cost": 4,
+    "rig": "HumberIV",
+    "armor": 2,
+    "mobility": 1.42,
+    "engineTone": 1.18,
+    "caliber": 37,
+    "recoil": 1.08,
+    "mount": 0.093,
+    "pivotX": 0.561,
+    "pivotZ": 2.08,
+    "tipX": 1.944,
+    "tipZ": 2.08,
+    "halfLength": 2.285,
+    "halfWidth": 1.129,
+    "upperHull": 1.76,
+    "top": 2.477,
+    "role": "轮式侦察车",
+    "wheels": 4,
+    "scoutRange": 148,
+    "gunPen": 64,
+    "frontSlope": 0.12,
+    "plates": {
+      "front": 78,
+      "side": 40,
+      "rear": 26,
+      "top": 19,
+      "bottom": 16
+    },
+    "tipSide": 0.026,
+    "drive": {
+      "forwardKmh": 50,
+      "reverseKmh": 18,
+      "timeTo90": 3.5
+    },
+    "weapon": {
+      "interval": 1.6,
+      "damage": 0.75
+    }
+  },
+  "panhard178": {
+    "name": "潘哈德 178",
+    "tag": "AMD 178",
+    "faction": "fr",
+    "cost": 3,
+    "rig": "AMD178",
+    "armor": 2,
+    "mobility": 1.51,
+    "engineTone": 1.3,
+    "caliber": 25,
+    "recoil": 0.93,
+    "mount": 0.296,
+    "pivotX": 0.799,
+    "pivotZ": 1.865,
+    "tipX": 2.468,
+    "tipZ": 1.865,
+    "halfLength": 2.395,
+    "halfWidth": 1.077,
+    "upperHull": 1.582,
+    "top": 2.292,
+    "role": "轮式侦察车",
+    "wheels": 4,
+    "scoutRange": 156,
+    "gunPen": 56,
+    "frontSlope": 0.12,
+    "plates": {
+      "front": 72,
+      "side": 35,
+      "rear": 24,
+      "top": 19,
+      "bottom": 16
+    },
+    "tipSide": 0.073,
+    "drive": {
+      "forwardKmh": 54,
+      "reverseKmh": 26,
+      "timeTo90": 3.2
+    },
+    "weapon": {
+      "interval": 1.1,
+      "damage": 0.5
+    }
+  },
+  "churchill7": {
+    "name": "丘吉尔 Mk VII",
+    "tag": "Churchill VII",
+    "faction": "gb",
+    "cost": 20,
+    "rig": "ChurchillVII",
+    "armor": 10,
+    "mobility": 0.68,
+    "engineTone": 0.85,
+    "caliber": 75,
+    "recoil": 1.65,
+    "mount": -0.1097,
+    "pivotX": 0.7334,
+    "pivotZ": 1.5822,
+    "tipX": 2.2618,
+    "tipZ": 1.5823,
+    "halfLength": 3.08,
+    "halfWidth": 1.464,
+    "upperHull": 1.3373,
+    "top": 2.0478,
+    "role": "重型",
+    "gunPen": 94,
+    "frontSlope": 0.08,
+    "plates": {
+      "front": 192,
+      "side": 108,
+      "rear": 52,
+      "top": 28,
+      "bottom": 25
+    },
+    "drive": {
+      "forwardKmh": 24,
+      "reverseKmh": 9,
+      "timeTo90": 6.4
+    },
+    "weapon": {
+      "interval": 2.6,
+      "damage": 1
+    },
+    "tipSide": 0.1548
+  },
+  "m4a2": {
+    "name": "M4A2 谢尔曼",
+    "tag": "M4A2",
+    "faction": "fr",
+    "cost": 13,
+    "rig": "M4A2",
+    "armor": 7,
+    "mobility": 1,
+    "engineTone": 0.94,
+    "caliber": 75,
+    "recoil": 1.95,
+    "mount": 0.0185,
+    "pivotX": 0.7776,
+    "pivotZ": 2.0257,
+    "tipX": 2.6741,
+    "tipZ": 2.0266,
+    "halfLength": 2.78,
+    "halfWidth": 1.2128,
+    "upperHull": 1.7999,
+    "top": 2.4479,
+    "role": "中型",
+    "gunPen": 96,
+    "frontSlope": 0.18,
+    "plates": {
+      "front": 148,
+      "side": 72,
+      "rear": 32,
+      "top": 24,
+      "bottom": 22
+    },
+    "drive": {
+      "forwardKmh": 38,
+      "reverseKmh": 14,
+      "timeTo90": 4.7
+    },
+    "weapon": {
+      "interval": 2.2,
+      "damage": 1
+    },
+    "tipSide": -0.0
+  },
+  "staghound": {
+    "name": "T17E1 猎鹿犬 Mk I",
+    "tag": "T17E1",
+    "faction": "gb",
+    "cost": 7,
+    "rig": "StaghoundI",
+    "armor": 4,
+    "mobility": 1.28,
+    "engineTone": 1.03,
+    "caliber": 37,
+    "recoil": 1.08,
+    "mount": 0.29,
+    "pivotX": 0.63,
+    "pivotZ": 2.09,
+    "tipX": 1.99,
+    "tipZ": 2.09,
+    "halfLength": 2.6,
+    "halfWidth": 1.33,
+    "upperHull": 1.67,
+    "top": 2.49,
+    "role": "轮式侦察车",
+    "wheels": 4,
+    "scoutRange": 143,
+    "gunPen": 64,
+    "frontSlope": 0.12,
+    "plates": {
+      "front": 100,
+      "side": 51,
+      "rear": 32,
+      "top": 21,
+      "bottom": 18
+    },
+    "tipSide": 0,
+    "drive": {
+      "forwardKmh": 47,
+      "reverseKmh": 17,
+      "timeTo90": 4.1
+    },
+    "weapon": {
+      "interval": 1.6,
+      "damage": 0.75
     }
   }
 }

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#18332f">
+    <title data-en="Moulin Rally · Tank Racing">磨坊拉力赛 · 坦克竞速</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="lib/tank-race.css">
+</head>
+<body>
+    <header>
+        <a class="brand" href="tank-battle.html"><i class="flag" aria-hidden="true"></i><b data-en="Armor Racing">装甲竞速</b></a>
+        <span class="header-course" data-en="Moulin Circuit">磨坊环线</span>
+        <nav><button id="sound" type="button" aria-pressed="true">声音开</button><button data-language-switch type="button" hidden>English</button><a href="tank-battle.html" data-en="Tank battle ↗">坦克对战 ↗</a></nav>
+    </header>
+    <main id="stage" data-mode="grid">
+        <canvas id="world" aria-label="磨坊环线三维赛道" data-en-aria-label="Moulin Circuit in 3D"></canvas>
+        <section id="card" aria-labelledby="heading">
+            <div class="card-stripe" aria-hidden="true"></div>
+            <div class="card-inner">
+                <div class="series"><span class="rule"></span> MOULIN CIRCUIT</div>
+                <h1 id="heading" data-en="Moulin Rally">磨坊拉力赛</h1>
+                <p id="description" data-en="At speed, hold Space and steer to drift, or use the drift throttle on touchscreens. Blue strips refill nitro. A hit slows your rival and restores up to 24% of your nitro.">提速后按住空格并转向即可漂移，触屏可按住漂移油门并转向。蓝带补充氮气。炮击命中会让对手减速，为你补回最多 24% 氮气。</p>
+                <dl id="specs" class="specs">
+                    <div><dt data-en="One lap">单圈里程</dt><dd id="length"><span data-course-length>569</span> <small>m</small></dd></div>
+                    <div><dt data-en="Laps">圈数</dt><dd>3</dd></div>
+                    <div><dt data-en="Grid">发车阵容</dt><dd>4 <small data-en="tanks">辆</small></dd></div>
+                </dl>
+                <div id="result" class="result" hidden></div>
+                <div class="race-setup">
+                    <div><label for="vehicle" id="vehicle-label" translate="no">参赛车辆</label>
+                        <select id="vehicle" translate="no" aria-describedby="vehicle-tip vehicle-stats"></select>
+                    </div>
+                    <div><label for="difficulty" id="difficulty-label" translate="no">对手难度</label>
+                        <select id="difficulty">
+                        <option value="easy" data-en="Easy">轻松</option>
+                        <option value="normal" selected data-en="Standard">标准</option>
+                        <option value="hard" data-en="Expert">高手</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="vehicle-profile">
+                    <div id="vehicle-stats"><span data-en="Top speed">直道极速</span> <b id="cruise"></b> · <span data-en="Nitro">氮气极速</span> <b id="nitro-top"></b> km/h</div>
+                    <p id="vehicle-tip" translate="no"></p>
+                </div>
+                <label class="drift-setting" for="auto-drift">
+                    <input id="auto-drift" type="checkbox">
+                    <span data-en="Automatic drift">自动漂移</span>
+                </label>
+                <button id="start" class="primary" type="button" disabled><span id="action" data-en="Loading circuit…">正在装载赛道…</span><span aria-hidden="true">→</span></button>
+                <button id="restart" type="button" hidden data-en="Restart race">重新起跑</button>
+            </div>
+        </section>
+        <div id="telemetry" hidden>
+            <div class="race-strip">
+                <div><small data-en="POSITION">名次</small><strong id="rank">3 <em>/ 4</em></strong></div>
+                <div><small data-en="LAP">圈数</small><strong id="lap">1 <em>/ 3</em></strong></div>
+                <div class="timer"><small data-en="RACE TIME">比赛用时</small><strong id="clock">0:00.0</strong></div>
+            </div>
+            <div id="dash"><span id="drift-indicator" hidden><span id="slip-label" translate="no">侧滑角</span> <b id="slip-angle">0°</b></span><div class="speed"><strong id="speed">0</strong> <small>KM/H</small></div>
+                <div class="meter-label"><b data-en="Nitro">氮气</b><span id="reserve">80%</span></div>
+                <div class="meter"><i id="fill"></i></div>
+                <div id="weapon"></div>
+            </div>
+        </div>
+        <button id="pause" type="button" hidden data-en="Ⅱ Pause">Ⅱ 暂停</button>
+        <div id="signal" aria-live="polite"></div>
+        <div id="reticle" hidden><i></i><span></span></div>
+        <div id="map-panel"><div class="map-head"><b data-en="Circuit map">赛道图</b><span><span data-course-length>569</span> M</span></div>
+            <canvas id="map" width="460" height="246" aria-label="赛道与四车位置" data-en-aria-label="Circuit and racer positions"></canvas>
+            <div class="map-key"><i></i><span data-en="You">你</span><i></i><span data-en="Nitro strip">氮气补给</span></div>
+            <div id="corner-note" translate="no" hidden></div>
+        </div>
+        <div id="touch" hidden>
+            <div><button data-control="left" aria-label="向左" data-en-aria-label="Left">◀</button><button data-control="right" aria-label="向右" data-en-aria-label="Right">▶</button></div>
+            <div class="pedals"><button data-control="drift" data-en="Drift throttle">漂移油门</button><button data-control="brake" data-en="Brake">刹车</button><button data-control="gas" data-en="Drive">油门</button><button data-control="boost" data-en="Nitro">氮气</button><button data-control="fire" data-en="Fire">开炮</button></div>
+        </div>
+    </main>
+    <footer>
+        <div class="keys"><span><kbd>W S</kbd><b data-en="Drive / brake">油门 / 刹车</b></span><span><kbd>A/D · ←/→</kbd><b data-en="Steer">转向</b></span><span><kbd>SPACE</kbd><b data-en="Hold and steer to drift">按住并转向漂移</b></span><span><kbd>SHIFT</kbd><b data-en="Nitro">氮气</b></span><span><kbd>J / F</kbd><b data-en="Fire">开炮</b></span></div>
+        <span class="touch-help" data-en="For a manual drift, hold Drift throttle and steer.">手动漂移时按住漂移油门并转向。</span>
+        <details class="sound-credit">
+            <summary data-en="Sound credits">声音来源</summary>
+            <div>
+                <b data-en="Engine &amp; tracks">发动机与履带</b>
+                <p data-en="Sherman E8 field recordings by nicStage, edited and looped for the race.">谢尔曼 E8 实车录音由 nicStage 录制，本场景剪辑为循环音轨。</p>
+                <a href="https://freesound.org/people/nicStage/sounds/368670/" data-en="Engine running">发动机运转</a> ·
+                <a href="https://freesound.org/people/nicStage/sounds/368671/" data-en="Driving">行驶</a> ·
+                <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+                <p data-en="Cannon reports use the opening salute recorded by the US Military Academy Band.">炮声取自美国西点军校军乐团录制的开场礼炮。</p>
+                <a href="https://commons.wikimedia.org/wiki/File:01_Salute_Cannon_Reveille.ogg">Salute Cannon Reveille</a>
+            </div>
+        </details>
+        <a href="tank-exhibit.html" data-en="Vehicle credits ↗">车辆与模型署名 ↗</a>
+    </footer>
+    <audio id="race-foley" preload="none" src="runtime/bocage/rally-foley.flac"></audio>
+    <script type="module" src="lib/tank-race.mjs"></script>
+</body>
+</html>
