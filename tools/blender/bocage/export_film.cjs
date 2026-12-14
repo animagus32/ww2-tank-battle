@@ -30,7 +30,10 @@ async function main() {
             '-vf','scale=in_color_matrix=bt601:out_color_matrix=bt709:in_range=full:out_range=limited',
             '-c:v','libx264','-preset','medium','-crf','20','-maxrate','9M','-bufsize','15M','-pix_fmt','yuv420p',
             '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
-            '-c:a','aac','-b:a','160k','-t',String(frames/fps),'-movflags','+faststart',pending],
+            '-c:a','aac','-b:a','160k','-t',String(frames/fps),
+            '-metadata','title=Le Verger · Orchard Crossroads',
+            '-metadata','comment=Tank models adapted and animated by WW2 Fleet. M4 Sherman by barking_dogo (https://sketchfab.com/3d-models/8766b7d04637437e884c511f89126a98) and Panzer IV by Greg McKechnie (https://sketchfab.com/3d-models/098195c920b645e3af7ae7a744caeda2). Both licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).',
+            '-movflags','+faststart',pending],
             {stdio:['pipe','ignore','inherit']});
         const completion=once(encoder,'close');
         let pipeError;

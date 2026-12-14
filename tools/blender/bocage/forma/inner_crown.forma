@@ -1,0 +1,39 @@
+# Upper crown & twig fork for living inner orchard trunks (placed around z=1.45..3.9 m)
+
+def lobe(rx, ry, rz, tw=24, f=34) = sphere(1.0)
+  | scale(rx, ry, rz)
+  | deform("twist", axis=z, angle=tw)
+  | decimate(faces=f)
+
+def twig_arm(x0, y0, z0, x1, y1, z1, x2, y2, z2) = sweep([(0.065 * cos(2 * pi * i / 5), 0.065 * sin(2 * pi * i / 5)) for i in range(5)],
+        bezier([(x0, y0, z0), (x1, y1, z1), (x2, y2, z2)], segs=4),
+        scale_end=0.38)
+
+_t0 = twig_arm(0.10, 0.02, 1.48, 0.58, 0.14, 2.02, 1.08, 0.28, 2.58)
+_t1 = twig_arm(0.02, 0.10, 1.50, -0.18, 0.62, 2.06, -0.44, 1.12, 2.62)
+_t2 = twig_arm(-0.10, 0.0, 1.46, -0.62, -0.14, 1.98, -1.10, -0.34, 2.52)
+_t3 = twig_arm(0.0, -0.10, 1.46, 0.16, -0.60, 1.98, 0.42, -1.08, 2.54)
+_t4 = twig_arm(0.0, 0.0, 1.54, 0.08, 0.06, 2.28, -0.06, 0.12, 2.96)
+twigs = _t0 | add(_t1) | add(_t2) | add(_t3) | add(_t4)
+  | mat("Twig", color=(0.459, 0.404, 0.278), roughness=0.90)
+
+crown_shadow = lobe(0.84, 0.78, 0.54, 22, 32) | move(0.98, -0.14, 2.18)
+  | add(lobe(0.82, 0.80, 0.54, -22, 32) | move(-0.96, 0.22, 2.16))
+  | add(lobe(0.78, 0.76, 0.52, 18, 32) | move(-0.12, -1.00, 2.12))
+  | add(lobe(0.80, 0.80, 0.52, -18, 32) | move(0.14, 0.98, 2.16))
+  | mat("Leaf shadow", color=(0.220, 0.271, 0.196), roughness=0.90)
+
+crown_olive = lobe(0.88, 0.84, 0.60, 24, 34) | move(0.86, 0.52, 2.62)
+  | add(lobe(0.86, 0.84, 0.58, -24, 34) | move(-0.88, -0.48, 2.58))
+  | add(lobe(0.84, 0.80, 0.56, 20, 32) | move(0.56, -0.88, 2.56))
+  | add(lobe(0.84, 0.82, 0.58, -20, 32) | move(-0.52, 0.88, 2.62))
+  | mat("Leaf olive", color=(0.329, 0.416, 0.227), roughness=0.88)
+
+crown_sage = lobe(0.82, 0.78, 0.56, 22, 32) | move(0.48, 0.14, 3.08)
+  | add(lobe(0.80, 0.76, 0.54, -22, 32) | move(-0.52, -0.14, 3.04))
+  | add(lobe(0.76, 0.78, 0.54, 26, 32) | move(-0.08, 0.56, 3.12))
+  | mat("Leaf sage", color=(0.424, 0.502, 0.314), roughness=0.86)
+
+crown_light = lobe(0.72, 0.70, 0.50, 24, 32) | move(0.04, -0.06, 3.48)
+  | add(lobe(0.60, 0.58, 0.44, -18, 30) | move(0.36, 0.34, 3.34))
+  | mat("Leaf light", color=(0.588, 0.639, 0.373), roughness=0.84)

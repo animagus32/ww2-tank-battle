@@ -1,0 +1,61 @@
+# Normandy orchard apple tree (~4.2 m tall, ~3.5 m crown spread)
+# Export with --scene; material names match Blender MATERIALS.
+
+def lobe(rx, ry, rz, tw=24, f=36) = sphere(1.0)
+  | scale(rx, ry, rz)
+  | deform("twist", axis=z, angle=tw)
+  | decimate(faces=f)
+
+def bough_arm(x0, y0, z0, x1, y1, z1, x2, y2, z2, r0=0.12, r1=0.04) = sweep([(r0 * cos(2 * pi * i / 6), r0 * sin(2 * pi * i / 6)) for i in range(6)],
+        bezier([(x0, y0, z0), (x1, y1, z1), (x2, y2, z2)], segs=5),
+        scale_end=r1 / r0)
+
+_main_trunk = sweep([(0.23 * cos(2 * pi * i / 7), 0.23 * sin(2 * pi * i / 7)) for i in range(7)],
+                    bezier([(0.0, 0.0, -0.14), (0.04, -0.02, 0.45), (-0.06, 0.05, 1.15), (0.05, 0.08, 1.78)], segs=7),
+                    scale_end=0.58)
+_root0 = sweep([(0.09 * cos(2 * pi * i / 5), 0.09 * sin(2 * pi * i / 5)) for i in range(5)],
+               bezier([(0.06, 0.02, 0.36), (0.24, 0.08, 0.14), (0.42, 0.14, -0.12)], segs=4), scale_end=0.45)
+_root1 = sweep([(0.09 * cos(2 * pi * i / 5), 0.09 * sin(2 * pi * i / 5)) for i in range(5)],
+               bezier([(-0.04, 0.06, 0.34), (-0.20, 0.22, 0.12), (-0.34, 0.38, -0.12)], segs=4), scale_end=0.45)
+_root2 = sweep([(0.09 * cos(2 * pi * i / 5), 0.09 * sin(2 * pi * i / 5)) for i in range(5)],
+               bezier([(-0.02, -0.06, 0.35), (-0.12, -0.25, 0.13), (-0.22, -0.42, -0.12)], segs=4), scale_end=0.45)
+
+_b0 = bough_arm(0.03, 0.06, 1.68, 0.56, 0.18, 2.22, 1.12, 0.38, 2.74, 0.12, 0.045)
+_b1 = bough_arm(0.02, 0.06, 1.64, -0.18, 0.62, 2.18, -0.44, 1.18, 2.70, 0.115, 0.042)
+_b2 = bough_arm(0.01, 0.04, 1.60, -0.58, -0.16, 2.14, -1.10, -0.46, 2.66, 0.115, 0.042)
+_b3 = bough_arm(0.04, 0.03, 1.56, 0.22, -0.56, 2.10, 0.48, -1.08, 2.62, 0.11, 0.040)
+_leader = bough_arm(0.05, 0.08, 1.72, 0.08, 0.02, 2.48, -0.04, 0.10, 3.22, 0.105, 0.035)
+
+trunk = _main_trunk
+  | add(_root0) | add(_root1) | add(_root2)
+  | add(_b0) | add(_b1) | add(_b2) | add(_b3) | add(_leader)
+  | mat("Bough", color=(0.384, 0.329, 0.239), roughness=0.92)
+
+_t0 = bough_arm(0.56, 0.18, 2.22, 0.88, -0.12, 2.58, 1.18, -0.34, 2.98, 0.055, 0.024)
+_t1 = bough_arm(-0.18, 0.62, 2.18, 0.12, 0.94, 2.54, 0.38, 1.16, 2.96, 0.052, 0.022)
+_t2 = bough_arm(-0.58, -0.16, 2.14, -0.82, 0.24, 2.48, -1.04, 0.64, 2.92, 0.052, 0.022)
+_t3 = bough_arm(0.22, -0.56, 2.10, -0.14, -0.86, 2.46, -0.42, -1.10, 2.86, 0.050, 0.022)
+twigs = _t0 | add(_t1) | add(_t2) | add(_t3)
+  | mat("Twig", color=(0.459, 0.404, 0.278), roughness=0.90)
+
+crown_shadow = lobe(0.86, 0.80, 0.56, 22, 34) | move(1.06, -0.18, 2.34)
+  | add(lobe(0.84, 0.82, 0.55, -24, 34) | move(-0.98, 0.28, 2.30))
+  | add(lobe(0.82, 0.78, 0.54, 18, 34) | move(-0.14, -1.04, 2.26))
+  | add(lobe(0.80, 0.84, 0.55, -18, 34) | move(0.18, 1.02, 2.32))
+  | mat("Leaf shadow", color=(0.220, 0.271, 0.196), roughness=0.90)
+
+crown_olive = lobe(0.92, 0.84, 0.62, 26, 38) | move(0.94, 0.54, 2.74)
+  | add(lobe(0.90, 0.86, 0.60, -26, 38) | move(-0.96, -0.52, 2.70))
+  | add(lobe(0.86, 0.82, 0.58, 20, 36) | move(0.62, -0.92, 2.66))
+  | add(lobe(0.88, 0.84, 0.60, -20, 36) | move(-0.56, 0.94, 2.72))
+  | mat("Leaf olive", color=(0.329, 0.416, 0.227), roughness=0.88)
+
+crown_sage = lobe(0.84, 0.80, 0.58, 22, 34) | move(0.54, 0.16, 3.24)
+  | add(lobe(0.82, 0.78, 0.56, -22, 34) | move(-0.60, -0.14, 3.18))
+  | add(lobe(0.78, 0.82, 0.56, 28, 34) | move(-0.08, 0.64, 3.28))
+  | mat("Leaf sage", color=(0.424, 0.502, 0.314), roughness=0.86)
+
+crown_light = lobe(0.76, 0.74, 0.52, 24, 34) | move(0.06, -0.12, 3.68)
+  | add(lobe(0.66, 0.64, 0.46, -20, 32) | move(0.42, 0.38, 3.52))
+  | add(lobe(0.64, 0.62, 0.45, 18, 32) | move(-0.36, -0.34, 3.46))
+  | mat("Leaf light", color=(0.588, 0.639, 0.373), roughness=0.84)

@@ -1,14 +1,17 @@
 """Stage the eight linked vehicles, miniature effects, and the director's camera cuts."""
+import json
 import math
-import numpy as np
+from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
-from geometry import collection, root
+from geometry import collection
 from landscape import elevation, lane
 from story import DURATION, FPS, POSTER, SHOTS, UNITS, sample
-from vehicles import lettering, vehicle
+
+ROOT = Path(__file__).resolve().parents[3]
+VEHICLES = json.loads((ROOT / 'lib/orchard-vehicles.json').read_text())
 
 
 def position(unit,t):
@@ -45,57 +48,87 @@ def pulse(obj,seconds,envelope):
             visible=next_visible
 
 
+def import_vehicle(kind, coll):
+    before = set(bpy.data.objects)
+    path = ROOT / 'runtime/bocage/tanks' / (kind + '.glb')
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    parts = sorted(set(bpy.data.objects) - before, key=lambda obj: obj.name)
+    # The packed GLBs decode positions through nested integer-scale transforms. Bake
+    # these into metres, including the morph targets, before quantizing the whole set.
+    joints = {obj for obj in parts if any(key in obj for key in
+              ('unitId', 'suspensionId', 'turretId', 'slide', 'shoePitch', 'rollingRadius'))}
+    geometry = [obj for obj in parts if obj.type == 'MESH']
+    for obj in geometry:
+        parent = obj.parent
+        while parent not in joints:
+            parent = parent.parent
+        matrix = parent.matrix_world.inverted() @ obj.matrix_world
+        if obj.data.users > 1:
+            obj.data = obj.data.copy()
+        obj.data.transform(matrix, shape_keys=True)
+        obj.parent = parent
+        obj.matrix_basis = Matrix.Identity(4)
+    kept = joints.union(geometry)
+    for obj in parts:
+        if obj not in kept:
+            bpy.data.objects.remove(obj, do_unlink=True)
+    parts = sorted(kept, key=lambda obj: obj.name)
+    for obj in parts:
+        for old in list(obj.users_collection):
+            old.objects.unlink(obj)
+        coll.objects.link(obj)
+        # Road signs convert their selected text to meshes after the vehicles are built.
+        obj.select_set(False)
+    return parts
+
+
 def armada():
-    originals={}
-    rigs={}
+    originals = {}
+    rigs = {}
     for unit in UNITS:
-        if unit.sherman not in originals:
-            coll=vehicle(unit.sherman,(0,0,0),0,0)
-            originals[unit.sherman]=list(coll.objects)
-            hull=next(o for o in coll.objects if o.parent is None)
-            turret=next(o for o in coll.objects if o.type=='EMPTY' and o.parent==hull)
+        kind = 'sherman' if unit.sherman else 'panzer4'
+        coll = collection(('Sherman ' if unit.sherman else 'Panzer ') + unit.call)
+        if kind not in originals:
+            parts = import_vehicle(kind, coll)
+            originals[kind] = parts
         else:
-            coll=collection(('Sherman ' if unit.sherman else 'Panzer ')+unit.call)
-            copies={}
-            for source in originals[unit.sherman]:
-                if 'Stencil' in source.name:
-                    continue
-                obj=source.copy()
-                obj.animation_data_clear()
+            copies = {part: part.copy() for part in originals[kind]}
+            for part, obj in copies.items():
+                obj.parent = copies.get(part.parent)
                 coll.objects.link(obj)
-                copies[source]=obj
-            for source,obj in copies.items():
-                obj.parent=copies.get(source.parent)
-            hull=next(o for o in copies.values() if o.parent is None)
-            turret=next(o for o in copies.values() if o.type=='EMPTY' and o.parent==hull)
-            for side in (-1,1):
-                if unit.sherman:
-                    lettering('USA  304'+unit.call,(-1.74,side*1.168,1.76),.103,side,
-                              'Ivory marking',coll,hull)
-                else:
-                    for y,col,outline in [(1.201,'Ivory marking',.010),(1.203,'Oxide marking',0)]:
-                        lettering(unit.call,(-.05,side*y,2.40),.373,side,col,coll,turret,outline)
-        hull.name=('Sherman_' if unit.sherman else 'Panzer_')+unit.call
-        turret.name='Turret_'+unit.call
-        hull['unitId']=unit.call
-        turret['turretId']=unit.call
-        rigs[unit.call]=(hull,turret)
+            parts = list(copies.values())
+        hull = next(part for part in parts if 'unitId' in part)
+        body = next(part for part in parts if 'suspensionId' in part)
+        turret = next(part for part in parts if 'turretId' in part)
+        hull.name = ('Sherman_' if unit.sherman else 'Panzer_') + unit.call
+        turret.name = 'Turret_' + unit.call
+        body.name = 'Sprung_body_' + unit.call
+        hull['unitId'] = body['suspensionId'] = turret['turretId'] = unit.call
+        hull['changes'] = 'WW2 Fleet: scaled, rigged and animated for the orchard film.'
+        for part in (hull, body, turret):
+            part.rotation_mode = 'XYZ'
+        # The tracks stay planted while the sprung hull rocks at each report.
+        for part in list(body.children):
+            if 'rollingRadius' in part or 'shoePitch' in part:
+                part.parent = hull
+        rigs[unit.call] = (hull, turret)
     for unit in UNITS:
-        hull,turret=rigs[unit.call]
-        wheels=[o for o in hull.children if 'rollingRadius' in o]
-        belts=[]
-        for obj in hull.children:
-            if 'shoeCount' not in obj: continue
-            if obj.data.users>1:
-                obj.data=obj.data.copy()
-            basis=obj.shape_key_add(name='Rest')
-            target=obj.shape_key_add(name='One shoe around the loop')
-            coords=np.empty(len(basis.data)*3,dtype=np.float32)
-            basis.data.foreach_get('co',coords)
-            stride=len(basis.data)//obj['shoeCount']
-            assert stride*obj['shoeCount']==len(basis.data)
-            target.data.foreach_set('co',np.roll(coords.reshape(-1,3),stride,axis=0).ravel())
-            belts.append((target,obj['shoePitch']))
+        hull, turret = rigs[unit.call]
+        wheels = [o for o in hull.children if 'rollingRadius' in o]
+        for wheel in wheels:
+            wheel.rotation_mode = 'XYZ'
+        belts = []
+        for belt in hull.children:
+            if 'shoePitch' not in belt:
+                continue
+            for part in belt.children_recursive:
+                if part.type == 'MESH' and part.data.shape_keys:
+                    # Track phase differs per vehicle. Only these animated meshes need separate data.
+                    if part.data.users > 1:
+                        part.data = part.data.copy()
+                    belts.append((part.data.shape_keys.key_blocks[1], belt['shoePitch']))
+        if len(belts) != 2 or not wheels:
+            raise ValueError(f'Missing moving running gear on {hull.name}')
         prev=position(unit,0)
         travel=0
         for f in range(DURATION*FPS+1):

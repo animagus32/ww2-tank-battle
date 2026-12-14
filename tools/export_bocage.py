@@ -18,8 +18,14 @@ def export():
     game = re.sub(r'<a\b[^>]*\bdata-online\b[^>]*>.*?</a>', '', game)
     write_exhibit(game, ROOT/'dist/tank-battle.html', 'tank-assets',
                   {name: embed(ROOT/'runtime/bocage'/name) for name in
-                   (*tank_files, 'drive-orchard.glb', 'drive-station.glb', 'flight-prop.glb')},
+                   (*tank_files, 'drive-orchard.glb', 'drive-station.glb', 'drive-quayside.glb',
+                    'drive-windmill.glb', 'drive-airfield.glb', 'drive-yanxi.glb', 'flight-prop.glb')},
                   include_ocean=False, extra_licenses=('yuka.LICENSE',))
+    race = (ROOT/'tank-race.html').read_text()
+    race_models = ('chaffee', 'sherman', 'pershing', 'churchill7')
+    write_exhibit(race, ROOT/'dist/tank-race.html', 'race-assets',
+                  {f'tanks/{key}.glb': embed(ROOT/'runtime/bocage/tanks'/f'{key}.glb') for key in race_models},
+                  include_ocean=False)
     exhibit = (ROOT/'tank-exhibit.html').read_text()
     exhibit = re.sub(r'<a\b[^>]*\bdata-online\b[^>]*>.*?</a>', '', exhibit)
     write_exhibit(exhibit, ROOT/'dist/tank-exhibit.html', 'tank-exhibit-assets',

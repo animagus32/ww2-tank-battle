@@ -1,0 +1,27 @@
+# Normalized horizon treeline broadleaf (z0=0.0, height=1.0, spread ~0.80)
+# Strictly non-negative Z so scaled treeline instances sit flush on terrain.
+
+def crown_lobe(rx, ry, rz, tw=24, f=28) = sphere(1.0)
+  | scale(rx, ry, rz)
+  | deform("twist", axis=z, angle=tw)
+  | decimate(faces=f)
+
+trunk = sweep([(0.055 * cos(2 * pi * i / 6), 0.055 * sin(2 * pi * i / 6)) for i in range(6)],
+              bezier([(0.0, 0.0, 0.0), (0.015, 0.01, 0.22), (-0.01, 0.015, 0.48)], segs=4),
+              scale_end=0.52)
+  | add(sweep([(0.03 * cos(2 * pi * i / 5), 0.03 * sin(2 * pi * i / 5)) for i in range(5)],
+              bezier([(0.0, 0.01, 0.34), (0.09, 0.04, 0.46), (0.16, 0.07, 0.58)], segs=3), scale_end=0.45))
+  | add(sweep([(0.03 * cos(2 * pi * i / 5), 0.03 * sin(2 * pi * i / 5)) for i in range(5)],
+              bezier([(-0.005, 0.01, 0.36), (-0.09, -0.05, 0.48), (-0.15, -0.08, 0.60)], segs=3), scale_end=0.45))
+  | mat("Trunk", color=(0.416, 0.353, 0.235), roughness=0.92)
+
+canopy_shadow = crown_lobe(0.26, 0.24, 0.16, 20, 26) | move(0.14, -0.08, 0.52)
+  | add(crown_lobe(0.25, 0.23, 0.16, -20, 26) | move(-0.15, 0.07, 0.54))
+  | mat("Canopy shadow", color=(0.208, 0.314, 0.173), roughness=0.90)
+
+canopy_mid = crown_lobe(0.27, 0.25, 0.18, 24, 28) | move(0.06, 0.12, 0.68)
+  | add(crown_lobe(0.26, 0.24, 0.17, -24, 28) | move(-0.08, -0.11, 0.66))
+  | mat("Canopy mid", color=(0.263, 0.384, 0.212), roughness=0.88)
+
+canopy_light = crown_lobe(0.24, 0.22, 0.17, 18, 26) | move(0.0, 0.01, 0.83)
+  | mat("Canopy light", color=(0.337, 0.467, 0.259), roughness=0.86)

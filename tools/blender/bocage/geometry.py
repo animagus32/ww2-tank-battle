@@ -110,6 +110,25 @@ def surface_grain(names,woven):
         links.new(relief.outputs[0],next(n for n in nodes if n.type=='BSDF_PRINCIPLED').inputs['Normal'])
 
 
+def signwriting(part, words, origin, angle, size, ink):
+    """Add flat letter faces to the same local mesh as their backing board."""
+    curve = bpy.data.curves.new(words, 'FONT')
+    curve.body, curve.size, curve.align_x, curve.align_y = words, size, 'CENTER', 'CENTER'
+    text = bpy.data.objects.new(words, curve)
+    bpy.context.scene.collection.objects.link(text)
+    try:
+        evaluated = text.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        mesh = evaluated.to_mesh()
+        x,y,z = origin
+        cs,sn = math.cos(angle),math.sin(angle)
+        points = [(x+v.co.x*cs,y+v.co.x*sn,z+v.co.y) for v in mesh.vertices]
+        part.shape(points,[tuple(f.vertices) for f in mesh.polygons],ink)
+        evaluated.to_mesh_clear()
+    finally:
+        bpy.data.objects.remove(text,do_unlink=True)
+        bpy.data.curves.remove(curve)
+
+
 def collection(name):
     coll = bpy.data.collections.new(name)
     bpy.context.scene.collection.children.link(coll)

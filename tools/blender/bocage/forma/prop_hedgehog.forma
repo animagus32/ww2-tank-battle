@@ -1,0 +1,19 @@
+# Steel Czech hedgehog anti-tank obstacle (~1.26 m high, riveted L-angle beams + gussets)
+
+def l_girder(len=1.66) = extrude2d([
+  (-0.075, -0.075), (0.075, -0.075), (0.075, -0.042),
+  (-0.042, -0.042), (-0.042, 0.075), (-0.075, 0.075)
+], -len * 0.5, len * 0.5)
+  | rot(0, 90, 0)
+
+_g0 = l_girder(1.68) | rot(33.2, 27.5, 14.3) | move(0.0, 0.0, 0.62)
+_g1 = l_girder(1.66) | rot(-32.1, 29.8, -20.1) | move(0.0, 0.0, 0.62)
+_g2 = l_girder(1.64) | rot(4.6, -39.0, 35.5) | move(0.0, 0.0, 0.62)
+
+hedgehog_beams = _g0 | add(_g1) | add(_g2)
+  | mat("Rust steel", color=(0.314, 0.267, 0.224), metallic=0.40, roughness=0.68)
+
+_gusset = box(0.28, 0.26, 0.036) | bevel(vertical, 0.03, segs=1)
+hedgehog_plates = (_gusset | move(0.0, 0.0, 0.62))
+  | add(_gusset | rot(60, 20, 0) | move(0.0, 0.0, 0.62))
+  | mat("Cast iron", color=(0.165, 0.173, 0.169), metallic=0.52, roughness=0.46)

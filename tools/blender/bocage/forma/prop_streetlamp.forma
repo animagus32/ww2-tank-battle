@@ -1,0 +1,31 @@
+# Cast-iron vintage Normandy streetlamp (~4.05 m high)
+# Fluted turned pedestal & column, crossbar with finials, decorative brackets, hex lantern
+
+_pedestal = revolve([
+  (0.18, -0.06), (0.18, 0.08), (0.145, 0.14), (0.145, 0.42),
+  (0.115, 0.50), (0.13, 0.56), (0.11, 0.62), (0.082, 0.72),
+  (0.095, 0.76), (0.072, 0.80), (0.052, 3.22), (0.074, 3.26), (0.155, 3.36)
+], segs=8)
+
+_bar = box(0.56, 0.044, 0.044, at=(0.0, 0.0, 2.94))
+_bcap = cyl(0.036, 0.04, segs=6, axis=x, at=(0.28, 0.0, 2.94))
+  | add(cyl(0.036, 0.04, segs=6, axis=x, at=(-0.28, 0.0, 2.94)))
+
+_scroll0 = arc_tube(center=(0.14, 0.0, 3.12), rx=0.11, rz=0.16, start=-90, end=80, r=0.018)
+_scroll1 = arc_tube(center=(-0.14, 0.0, 3.12), rx=0.11, rz=0.16, start=100, end=270, r=0.018)
+
+_rib = box(0.36, 0.024, 0.42, at=(0.0, 0.0, 3.55))
+_ribs = _rib | add(_rib | rot(0, 0, 60)) | add(_rib | rot(0, 0, 120))
+
+_cap = revolve([
+  (0.22, 3.74), (0.24, 3.77), (0.17, 3.84), (0.09, 3.92),
+  (0.055, 3.96), (0.032, 4.02), (0.01, 4.10)
+], segs=6)
+
+lamp_iron = _pedestal | add(_bar) | add(_bcap) | add(_scroll0) | add(_scroll1) | add(_ribs) | add(_cap)
+  | mat("Cast iron", color=(0.165, 0.173, 0.169), metallic=0.52, roughness=0.46)
+
+lamp_glass = cyl(0.165, 0.39, segs=6, at=(0.0, 0.0, 3.55))
+  | scale(1.0, 1.0, 1.0)
+  | deform("taper", axis=z, factor=-0.22, subdivs=2)
+  | mat("Warm glow", color=(0.945, 0.875, 0.667), emissive=(0.95, 0.84, 0.56), emissive_strength=0.6, roughness=0.22)

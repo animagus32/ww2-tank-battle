@@ -17,8 +17,10 @@ import random
 import bpy
 from mathutils import Vector, noise
 from geometry import Part, MATERIALS
+from freight import packing_case
 from hamlet import cottage
 from mapspec import MapSpec
+from planted_banks import planted_bank
 from town import (
     FIELD_X, FIELD_Y, _add_chimney, _add_clock_face, _add_plaster_patches,
     _add_recessed_door, _ensure_materials, _roof_slabs, _windows_band,
@@ -52,6 +54,7 @@ PLAZA_BOUNDS = (-26.0, 6.0, -13.0, 4.0)
 
 CROSSING_X = 12.0          # the station road crosses the line here
 PLATFORM = (-30.0, 2.0, 14.9, 24.4, 0.95)   # x0, x1, y0, y1, height
+RAMP_LENGTH = 8.0
 STATION_HOUSE = (-14.0, 21.4, 16.0, 3.4, 6.2)  # centre x, y, width, depth, height
 PLATFORM_WALK_Y = 16.4    # centre of the open walkway between the platform edge and the house
 GOODS_SHED = (38.0, -4.0, 20.0, 6.0, 6.4)    # centre x, y, width, depth, height
@@ -87,9 +90,38 @@ HOUSES = (
 HEDGES = (
     (-30.0, -60.0, 22.0), (-4.0, -60.0, 18.0), (24.0, -60.0, 24.0),
     (52.0, -60.0, 16.0), (-78.0, -26.0, 18.0), (-78.0, 2.0, 14.0),
-    (-44.0, 62.0, 20.0), (-16.0, 62.0, 18.0), (22.0, 63.0, 22.0),
-    (50.0, 62.0, 18.0), (-52.0, -62.0, 16.0), (80.0, -60.0, 18.0),
+    (-52.0, -62.0, 16.0), (80.0, -60.0, 18.0),
     (-92.0, 40.0, 16.0), (90.0, 30.0, 18.0),
+)
+
+# Crest surveyed in Blender metres, profile (fraction, soil rise, hawthorn height),
+# and side of the crest facing the railway (+1 left, -1 right along the line).
+# The wagon pairs on T4/T5 and T6 leave through passages near X -21 and +44.
+RAIL_BANKS = (
+    ('West main line',
+     ((-86,8.6),(-80,9.2),(-75,7.2),(-70,7.5),(-65,9.0)),
+     ((0,.06,.28),(.17,.88,1.35),(.32,1.75,2.05),(.52,1.35,1.48),(.69,.62,.72),(.81,.85,1.05),(1,.08,.30)), 1),
+    ('Platform approach',
+     ((-50,8.9),(-45,8.4),(-40,7.2),(-36,8.0),(-30,8.8)),
+     ((0,.08,.30),(.23,.48,.67),(.39,1.10,1.32),(.56,.68,.55),(.76,1.48,1.62),(1,.06,.27)), 1),
+    ('Eastern main line',
+     ((68,7.2),(73,8.5),(78,8.7),(84,7.0),(90,8.4)),
+     ((0,.08,.28),(.19,1.22,1.30),(.43,1.78,2.22),(.56,1.02,1.40),(.70,.45,.60),(.83,.76,1.05),(1,.09,.27)), 1),
+    ('Crossing road shoulder',
+     ((5.9,35.5),(5.6,38.5),(6.1,43.5),(5.1,47.8),(5.4,50.5)),
+     ((0,.07,.28),(.23,1.10,1.47),(.43,1.80,2.18),(.62,1.56,1.62),(.81,.48,.72),(1,.06,.25)), 1),
+    ('West goods outer bank',
+     ((-51,57.6),(-46,58.1),(-41,59.7),(-37,58.8),(-29,58.0)),
+     ((0,.08,.30),(.19,1.04,1.24),(.38,1.77,2.18),(.54,1.20,1.40),(.70,.58,.66),(.81,.78,1.08),(1,.06,.25)), -1),
+    ('West goods exit',
+     ((-14.6,58.0),(-11.5,59.0),(-8.1,59.6),(-5,60.5)),
+     ((0,.07,.27),(.24,.49,.71),(.49,1.04,1.46),(.72,.78,.86),(1,.08,.30)), -1),
+    ('East goods yard',
+     ((19.6,50.7),(24,51.1),(28,50.0),(33.6,49.6),(38,50.8)),
+     ((0,.07,.28),(.18,.77,1.00),(.40,1.66,1.94),(.58,1.34,1.62),(.76,.48,.68),(1,.07,.25)), -1),
+    ('East flatcar siding',
+     ((51.2,50.6),(55.8,49.0),(60,49.5),(64.5,51.7)),
+     ((0,.06,.26),(.22,.39,.65),(.43,1.08,1.35),(.62,.83,1.04),(.78,.49,.47),(1,.08,.28)), -1),
 )
 
 # Field trees: soft cover that frames the yard without blocking the lanes.
@@ -176,6 +208,23 @@ def station_elevation(x, y):
 def _rail_head(x, y):
     """Height of the rail head above the local ground."""
     return station_elevation(x, y) + BALLAST_H + SLEEPER_H + RAIL_H
+
+
+def station_drive_surface(x, y):
+    x0, x1, y0, y1, _ = PLATFORM
+    # Half-metre samples along the drop. Leave the west ramp mouth open.
+    edge = ((x0-RAMP_LENGTH < x <= x1 and min(abs(y-y0), abs(y-y1)) <= .25)
+            or (y0 <= y <= y1 and abs(x-x1) <= .25))
+    for tid, cy, left, right in TRACKS:
+        if not left <= x <= right or abs(y-cy) >= 1.95:
+            continue
+        if tid in ('T1', 'T2') and abs(x-CROSSING_X) <= 4.6:
+            break
+        # The narrow rail heads fall between raster samples. Bridge the two
+        # heads under the tracks and ease the support down across the ballast.
+        shoulder = min(1.0, (1.95-abs(y-cy))/(1.95-GAUGE/2))
+        return station_elevation(x, cy) + shoulder*(BALLAST_H+SLEEPER_H+RAIL_H), edge
+    return -1.0, edge
 
 
 # --- Shared building helpers --------------------------------------------
@@ -329,8 +378,11 @@ def _build_platform(coll):
         xb = x0 + (x1 - x0) * (i + 1) / n
         za = station_elevation((xa + xb) * 0.5, y0) - 0.25
         zb = station_elevation((xa + xb) * 0.5, y1) - 0.25
-        deck.shape([(xa, y0, za), (xb, y0, za), (xb, y0, zb), (xa, y0, zb)], [(0, 1, 2, 3)], 'Grey stone')
-        deck.shape([(xa, y1, zb), (xb, y1, zb), (xb, y1, za), (xa, y1, za)], [(0, 1, 2, 3)], 'Grey stone')
+        deck.shape([(xa, y0, za), (xb, y0, za), (xb, y0, za+h+.25), (xa, y0, za+h+.25)], [(0, 1, 2, 3)], 'Grey stone')
+        deck.shape([(xb, y1, zb), (xa, y1, zb), (xa, y1, zb+h+.25), (xb, y1, zb+h+.25)], [(0, 1, 2, 3)], 'Grey stone')
+        if i == n-1:
+            deck.shape([(xb,y0,za), (xb,y1,zb), (xb,y1,zb+h+.25), (xb,y0,za+h+.25)],
+                       [(0,1,2,3)], 'Grey stone')
         deck.shape([(xa, y0, za + h + 0.25), (xb, y0, za + h + 0.25),
                     (xb, y1, zb + h + 0.25), (xa, y1, zb + h + 0.25)],
                    [(0, 1, 2, 3)], 'Curb stone')
@@ -382,7 +434,15 @@ def _build_platform(coll):
         z = station_elevation(x, y0 + 1.1) + h
         fittings.box((x, y0 + 0.95, z - 0.24), (2.60, 1.90, 0.24), 'Grey stone')
         fittings.box((x, y0 + 0.35, z - 0.30), (2.20, 0.70, 0.18), 'Pale stone')
-    _mark(deck.finish('Station platform', coll), solid=True)
+    _mark(deck.finish('Station platform', coll), solid=True)['driveSurface'] = True
+    ramp = Part()
+    foot = x0-RAMP_LENGTH
+    low = [station_elevation(foot, y) for y in (y0, y1)]
+    high = [station_elevation(x0, y)+h for y in (y0, y1)]
+    ramp.shape([(foot,y0,low[0]), (x0,y0,high[0]), (x0,y1,high[1]), (foot,y1,low[1]),
+                (x0,y0,high[0]-h-.10), (x0,y1,high[1]-h-.10)],
+               [(0,1,2,3), (0,4,1), (2,5,3)], 'Curb stone')
+    ramp.finish('Station west platform ramp', coll)['driveSurface'] = True
     _mark(coping.finish('Platform coping stones', coll))
     _mark(fittings.finish('Platform lamps and canopy', coll))
 
@@ -490,8 +550,7 @@ def _build_loading_dock(coll):
     # Sack barrow, churns and a stacked crate waiting on the dock.
     _barrow(p, -w * 0.30, 0.1, h + 0.10, 0.22, 'Straw')
     _bucket(p, w * 0.22, -0.2, h + 0.10, 0.26, 0.72, 'Rust steel')
-    p.box((w * 0.06, 0.25, h + 0.42), (1.10, 0.80, 0.80), 'Timber', (0.0, 0.0, 0.18))
-    p.box((w * 0.06, 0.25, h + 0.82), (1.15, 0.85, 0.08), 'Creosote')
+    packing_case(p, w*.06, .25, h+.10, 1.10, .80, .76, .18, 'P.V.')
     obj = p.finish('Loading dock', coll)
     obj.location = (cx, cy, station_elevation(cx, cy) - 0.2)
     _mark(obj, solid=True)
@@ -761,17 +820,15 @@ def _build_hedgerows(coll):
 
 
 def _build_poplars(coll):
-    """Tall narrow poplars that frame the station road and the goods spur."""
+    """Tall narrow Lombardy poplars sculpted via Forma along the station road and goods spur."""
+    from forma_assets import build_merged_forma_object
     rng = random.Random(5501)
-    p = Part()
+    placements = []
     for x, y in POPLARS:
         z = station_elevation(x, y)
-        p.tube((x, y, z - 0.2), (x, y, z + 9.4), 0.24, 0.13, 'Bough', 8, False)
-        for i in range(7):
-            cz = z + 2.4 + i * 1.02
-            r = 1.45 * (1.0 - abs(i - 2.6) / 7.4)
-            p.oval((x, y, cz), (r, r * 0.92, 0.92), rng.choice(LEAF_MATS), 8, 4, 0.14, True)
-    _mark(p.finish('Station poplars', coll), soft=True)
+        sc = rng.uniform(0.92, 1.12)
+        placements.append((x, y, z, rng.uniform(0.0, math.tau), sc, sc, sc * rng.uniform(0.95, 1.08)))
+    _mark(build_merged_forma_object('tree_poplar', 'GEO-Station poplars', coll, placements, MATERIALS), soft=True)
 
 
 def _build_yard_props(coll):
@@ -782,9 +839,8 @@ def _build_yard_props(coll):
               (48.0, 37.0), (44.0, 1.5), (33.0, 1.5), (-44.0, 24.0))
     for index, (x, y) in enumerate(stacks):
         z = station_elevation(x, y)
-        crates.box((x, y, z + 0.42), (1.5, 1.1, 0.84), 'Timber', (0.0, 0.0, rng.uniform(-0.2, 0.2)))
-        crates.box((x, y, z + 0.84), (1.55, 1.15, 0.08), 'Creosote')
-        crates.box((x + 0.1, y + 0.2, z + 1.28), (1.1, 0.9, 0.8), 'Pale timber', (0.0, 0.0, rng.uniform(-0.3, 0.3)))
+        packing_case(crates, x, y, z, 1.50, 1.10, .88, rng.uniform(-.2, .2), 'P.V.')
+        packing_case(crates, x+.10, y+.20, z+.88, 1.10, .90, .80, rng.uniform(-.3, .3), f'{index+1:02}')
         for dx in (0.9, -0.9):
             _bucket(crates, x + dx, y - 0.7, z, 0.29, 0.88, 'Rust steel')
         # A folded tarpaulin and a coil of rope on top of the stack.
@@ -927,12 +983,12 @@ def _build_platform_props(coll):
     for hz in (0.72, 0.36):
         p.box((-14.0, walk + 2.5, station_elevation(-14.0, walk) + h + hz), (1.90, 0.07, 0.07), 'Cast iron')
     # Coal bunker and a water butt at the far end of the platform.
-    bx, by = -27.0, 21.4
+    bx, by = -4.0, 22.8
     bz = station_elevation(bx, by) + h
     p.box((bx, by, bz + 0.55), (2.60, 1.60, 1.10), 'Creosote')
     for i in range(4):
         p.oval((bx - 0.4 + i * 0.30, by, bz + 1.16), (0.46, 0.40, 0.30), 'Dust', 7, 3, 0.26, False)
-    _bucket(p, -24.4, 21.0, bz, 0.42, 0.90, 'Timber')
+    _bucket(p, bx+2.6, by-.4, bz, 0.42, 0.90, 'Timber')
     # Cast-iron drinking fountain and a pair of milk churns by the platform edge.
     fx, fy = -4.8, walk - 0.9
     fz = station_elevation(fx, fy) + h
@@ -1049,14 +1105,16 @@ def _build_forecourt(coll):
 
 
 def _build_level_crossing(coll):
-    p = Part()
+    p, decks = Part(), Part()
     for y in (14.0, 32.0):
         z = station_elevation(CROSSING_X, y)
         # Timber deck between and beside the rails.
-        p.box((CROSSING_X, y, z + 0.02), (9.0, 4.0, 0.24), 'Creosote')
-        p.box((CROSSING_X, y, z + 0.15), (9.0, 0.36, 0.06), 'Pale timber')
-        p.box((CROSSING_X, y, z + 0.15), (0.36, 4.0, 0.06), 'Pale timber')
+        decks.box((CROSSING_X, y, z + 0.02), (9.0, 4.0, 0.24), 'Creosote')
+        decks.box((CROSSING_X, y, z + 0.15), (9.0, 0.36, 0.06), 'Pale timber')
+        decks.box((CROSSING_X, y, z + 0.15), (0.36, 4.0, 0.06), 'Pale timber')
         for side in (-1, 1):
+            if y == 14.0 and side == -1:
+                continue  # replaced by the working barrier at the south entrance
             bx = CROSSING_X + side * 5.0
             p.tube((bx, y + 1.9, z), (bx, y + 1.9, z + 1.35), 0.11, 0.09, 'Cast iron', 8, False)
             p.box((bx, y + 1.5, z + 1.5), (0.14, 3.2, 0.30), 'Ivory marking')
@@ -1075,6 +1133,19 @@ def _build_level_crossing(coll):
         p.box((wx, y - 5.26, z + 2.95), (1.56, 0.05, 0.48), 'Oxide marking')
     obj = p.finish('Level crossing decks and barriers', coll)
     _mark(obj)
+    decks.finish('Crossing timber decks', coll)['driveSurface'] = True
+    px, py = CROSSING_X-4.5, 11.5
+    floor = station_elevation(px, py)
+    post, arm = Part(), Part()
+    post.box((px,py,floor+.68), (.30,.36,1.36), 'Cast iron')
+    _mark(post.finish('South crossing hinge', coll), solid=True)
+    length, depth = 9.0, .18
+    for i in range(12):
+        arm.box(((i+.5)*length/12,0,0), (length/12,depth,.23),
+                'Ivory marking' if i%2 == 0 else 'Oxide marking')
+    obj = arm.finish('South crossing barrier arm', coll)
+    obj.location = (px, py, floor+1.18)
+    obj['gateId'], obj['armLength'], obj['armDepth'] = 'station-south', length, depth
 
 
 # --- Map specification ---------------------------------------------------
@@ -1115,6 +1186,10 @@ def build_station(coll):
     _build_village_houses(coll)
     _build_wagons(coll)
     _build_hedgerows(coll)
+    for name,line,profile,rail_side in RAIL_BANKS:
+        bank,heart = planted_bank(coll,name,line,profile,station_elevation,ballast_side=rail_side)
+        bank['driveSurface'] = True
+        _mark(heart,solid=True)
     _build_poplars(coll)
     _build_yard_props(coll)
     _build_lineside(coll)
@@ -1137,6 +1212,7 @@ STATION_SPEC = MapSpec(
     plaza_distance=station_plaza_distance,
     plaza_bounds=PLAZA_BOUNDS,
     ground_match='Station ground',
+    drive_surface=station_drive_surface,
     landmarks=LANDMARKS,
     bricks=BRICKS,
     patrol=PATROL,

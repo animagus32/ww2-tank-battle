@@ -1,0 +1,29 @@
+# Normandy oak cider barrels with curved stave belly, recessed heads & iron hoops (2 standing + 1 cradled)
+
+def barrel_body() = revolve([
+  (0.245, 0.0), (0.258, 0.02), (0.285, 0.22), (0.312, 0.46),
+  (0.285, 0.70), (0.258, 0.90), (0.245, 0.92), (0.220, 0.92),
+  (0.220, 0.87), (0.0, 0.87)
+], segs=12)
+
+def barrel_hoops() = pipe(0.268, 0.242, 0.042, segs=12, z0=0.10)
+  | add(pipe(0.305, 0.278, 0.042, segs=12, z0=0.31))
+  | add(pipe(0.305, 0.278, 0.042, segs=12, z0=0.57))
+  | add(pipe(0.268, 0.242, 0.042, segs=12, z0=0.78))
+
+_horiz_body = barrel_body() | move(0.0, 0.0, -0.46) | rot(0, 90, 0) | move(0.02, 0.48, 0.38)
+_horiz_hoops = barrel_hoops() | move(0.0, 0.0, -0.46) | rot(0, 90, 0) | move(0.02, 0.48, 0.38)
+
+barrels_oak = (barrel_body() | move(-0.36, -0.18, 0.0))
+  | add(barrel_body() | move(0.38, -0.10, 0.0))
+  | add(_horiz_body)
+  | mat("Timber", color=(0.541, 0.443, 0.306), roughness=0.84)
+
+barrels_hoops = (barrel_hoops() | move(-0.36, -0.18, 0.0))
+  | add(barrel_hoops() | move(0.38, -0.10, 0.0))
+  | add(_horiz_hoops)
+  | mat("Rust steel", color=(0.314, 0.267, 0.224), metallic=0.42, roughness=0.66)
+
+chocks = box(0.76, 0.14, 0.16, at=(0.02, 0.33, 0.08))
+  | add(box(0.76, 0.14, 0.16, at=(0.02, 0.63, 0.08)))
+  | mat("Creosote", color=(0.322, 0.278, 0.224), roughness=0.88)

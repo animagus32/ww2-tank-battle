@@ -4,6 +4,8 @@ import random
 
 import bpy
 from mathutils import Vector, noise
+from forma_assets import load_forma_mesh
+from town_orchard_banks import ORCHARD_WALLS, orchard_bank
 from geometry import Part, collection, linear, MATERIALS
 from landscape import lane, elevation as orchard_elevation
 
@@ -359,8 +361,8 @@ def _add_shopfront(p, w, d, awning_mat):
     # Dark painted timber shopfront casing across the lower facade
     p.box((0.0, y - 0.04, 1.38), (w - 0.55, 0.10, 2.55), 'Signboard')
     # Central recessed shop door + fanlight + stone step
-    p.box((0.0, y - 0.05, 0.96), (1.06, 0.08, 1.82), 'Creosote')
-    p.box((0.0, y - 0.07, 2.06), (1.04, 0.08, 0.32), 'Periscope glass')
+    p.box((0.0, y - 0.10, 0.96), (1.06, 0.08, 1.82), 'Creosote')
+    p.box((0.0, y - 0.11, 2.06), (1.04, 0.08, 0.32), 'Periscope glass')
     p.box((0.0, y - 0.09, 1.89), (1.10, 0.06, 0.06), 'Ivory marking')
     p.box((0.0, y - 0.26, 0.12), (1.44, 0.48, 0.24), 'Grey stone')
     # Flanking wide multipane shopfront display windows
@@ -370,8 +372,8 @@ def _add_shopfront(p, w, d, awning_mat):
         wx = sx * win_x
         p.box((wx, y - 0.08, 1.36), (win_w, 0.08, 1.44), 'Periscope glass')
         p.box((wx, y - 0.10, 0.62), (win_w + 0.14, 0.16, 0.12), 'Pale stone')
-        p.box((wx, y - 0.10, 1.36), (0.05, 0.05, 1.44), 'Ivory marking')
-        p.box((wx, y - 0.10, 1.42), (win_w, 0.05, 0.05), 'Ivory marking')
+        p.box((wx, y - 0.145, 1.36), (0.05, 0.05, 1.44), 'Ivory marking')
+        p.box((wx, y - 0.145, 1.42), (win_w, 0.05, 0.05), 'Ivory marking')
     # Timber signboard fascia with ivory lettering strip directly above awning
     sign_w = w - 0.65
     p.box((0.0, y - 0.11, 2.78), (sign_w, 0.14, 0.44), 'Signboard')
@@ -733,17 +735,14 @@ def build_courtyard_walls(coll):
         # Churchyard flank walls (north of North Ave)
         (-7.5, 51.0, 0.5, 9.0, 1.22, 0.0),
         (16.5, 51.0, 0.5, 9.0, 1.22, 0.0),
-        # West & East orchard-edge stone walls
-        (-54.0, 22.0, 11.0, 0.48, 1.18, 0.0),
-        (58.0, 22.0, 10.0, 0.48, 1.18, 0.0),
-        (-54.0, -21.0, 11.0, 0.48, 1.18, 0.0),
-        (58.0, -20.0, 10.0, 0.48, 1.18, 0.0),
+        *((w.x,w.y,w.length,.48,1.18,0.0) for w in ORCHARD_WALLS),
         # Town square low corner parapets
         (-22.5, -24.5, 5.5, 0.48, 1.15, 0.0),
         (24.5, -24.5, 5.5, 0.48, 1.15, 0.0),
     ]
     rng = random.Random(905)
-    for x, y, sx, sy, h, yaw in walls:
+    for wall in walls:
+        x, y, sx, sy, h, yaw = wall
         z = town_elevation(x, y)
         p.box((x, y, z + h * 0.5 - 0.04), (sx, sy, h), rng.choice(stone), (0.0, 0.0, yaw))
         p.box((x, y, z + h - 0.02), (sx + 0.12, sy + 0.12, 0.13), 'Chalk mortar', (0.0, 0.0, yaw))
@@ -754,6 +753,8 @@ def build_courtyard_walls(coll):
             pz = town_elevation(px, py)
             p.box((px, py, pz + h * 0.55), (0.64, 0.64, h + 0.24), 'Pale stone')
             p.box((px, py, pz + h + 0.22), (0.76, 0.76, 0.14), 'Chalk mortar')
+    for edge in ORCHARD_WALLS:
+        orchard_bank(coll,edge,town_elevation)
     return p.finish('Town Courtyard Walls', coll)
 
 
@@ -813,71 +814,23 @@ def build_sidewalks_and_curbs(coll):
 
 
 def _create_streetlamp_mesh():
-    """Cast-iron vintage Normandy streetlamp with hexagonal lantern head (~3.9 m)."""
-    p = Part()
-    p.tube((0.0, 0.0, -0.06), (0.0, 0.0, 0.55), 0.16, 0.11, 'Cast iron', 6, False)
-    p.tube((0.0, 0.0, 0.55), (0.0, 0.0, 0.72), 0.13, 0.08, 'Cast iron', 6, False)
-    p.tube((0.0, 0.0, 0.70), (0.0, 0.0, 3.25), 0.072, 0.048, 'Cast iron', 6, False)
-    # Ladder rest crossbar near top
-    p.box((0.0, 0.0, 2.92), (0.52, 0.045, 0.045), 'Cast iron')
-    # Lantern base, warm glass panes & tiered iron cap
-    p.tube((0.0, 0.0, 3.22), (0.0, 0.0, 3.34), 0.08, 0.17, 'Cast iron', 6, False)
-    p.tube((0.0, 0.0, 3.34), (0.0, 0.0, 3.74), 0.15, 0.20, 'Warm glow', 6, False)
-    for k in range(3):
-        ang = math.pi * k / 3.0
-        p.box((0.0, 0.0, 3.54), (0.37, 0.025, 0.42), 'Cast iron', (0.0, 0.0, ang))
-    p.tube((0.0, 0.0, 3.74), (0.0, 0.0, 3.94), 0.24, 0.05, 'Cast iron', 6, False)
-    p.tube((0.0, 0.0, 3.94), (0.0, 0.0, 4.06), 0.035, 0.015, 'Cast iron', 5, False)
-    return _part_to_mesh(p, 'Prop · Cast Iron Streetlamp')
+    """Cast-iron vintage Normandy streetlamp with hexagonal lantern head (~4.1 m), built via Forma."""
+    return load_forma_mesh('prop_streetlamp', 'Prop · Cast Iron Streetlamp', MATERIALS)
 
 
 def _create_bollard_mesh():
-    """Chamfered Normandy granite plaza bollard (~0.80 m)."""
-    p = Part()
-    p.tube((0.0, 0.0, -0.05), (0.0, 0.0, 0.18), 0.19, 0.17, 'Grey stone', 6, False)
-    p.tube((0.0, 0.0, 0.18), (0.0, 0.0, 0.70), 0.15, 0.13, 'Pale stone', 6, False)
-    p.tube((0.0, 0.0, 0.70), (0.0, 0.0, 0.82), 0.13, 0.05, 'Pale stone', 6, False)
-    return _part_to_mesh(p, 'Prop · Stone Bollard')
+    """Turned Normandy granite plaza bollard (~0.82 m), built via Forma."""
+    return load_forma_mesh('prop_bollard', 'Prop · Stone Bollard', MATERIALS)
 
 
 def _create_sandbag_arc_mesh():
-    """Curved 3-course sandbag defensive emplacement (~2.6 m wide, ~0.95 m high)."""
-    p = Part()
-    rng = random.Random(4406)
-    radius = 1.45
-    for row in range(3):
-        z = 0.13 + row * 0.24
-        count = 6 - (row % 2)
-        span = 1.45 - row * 0.08
-        for k in range(count):
-            t = -0.5 + (k + 0.5) / count
-            ang = t * span
-            bx = math.sin(ang) * radius
-            by = math.cos(ang) * radius - radius * 0.65
-            bw = rng.uniform(0.56, 0.64)
-            bd = rng.uniform(0.32, 0.37)
-            bh = rng.uniform(0.22, 0.26)
-            p.box((bx, by, z), (bw, bd, bh), 'Sandbag', (rng.uniform(-0.05, 0.05), rng.uniform(-0.04, 0.04), -ang))
-    # Rear timber duckboard firing step
-    p.box((0.0, -0.42, 0.06), (1.35, 0.45, 0.08), 'Timber')
-    return _part_to_mesh(p, 'Prop · Sandbag Emplacement')
+    """Curved 3-course pillowed sandbag defensive arc + slatted duckboard, built via Forma."""
+    return load_forma_mesh('prop_sandbag', 'Prop · Sandbag Emplacement', MATERIALS)
 
 
 def _create_hedgehog_mesh():
-    """Steel Czech hedgehog anti-tank obstacle (3 crossed riveted girders, ~1.25 m)."""
-    p = Part()
-    length = 1.65
-    girders = [
-        (0.58, 0.48, 0.25),
-        (-0.56, 0.52, -0.35),
-        (0.08, -0.68, 0.62),
-    ]
-    for rot in girders:
-        p.box((0.0, 0.0, 0.62), (length, 0.13, 0.13), 'Rust steel', rot)
-        p.box((0.0, 0.0, 0.62), (length * 0.98, 0.16, 0.045), 'Cast iron', rot)
-    # Center gusset plate
-    p.box((0.0, 0.0, 0.62), (0.28, 0.28, 0.24), 'Cast iron')
-    return _part_to_mesh(p, 'Prop · Czech Hedgehog')
+    """Steel Czech hedgehog anti-tank obstacle (L-angle riveted girders), built via Forma."""
+    return load_forma_mesh('prop_hedgehog', 'Prop · Czech Hedgehog', MATERIALS)
 
 
 def _create_market_stall_mesh(name, awning_mat):
@@ -907,55 +860,19 @@ def _create_market_stall_mesh(name, awning_mat):
 
 
 def _create_crate_stack_mesh():
-    """Cluster of military supply crates and 200L fuel drums."""
-    p = Part()
-    # Bottom crates
-    p.box((-0.42, -0.18, 0.34), (0.94, 0.62, 0.68), 'Timber', (0.0, 0.0, 0.08))
-    p.box((-0.42, -0.18, 0.34), (0.98, 0.66, 0.10), 'Creosote', (0.0, 0.0, 0.08))
-    p.box((0.46, 0.18, 0.28), (0.72, 0.56, 0.56), 'Pale timber', (0.0, 0.0, -0.22))
-    # Stacked upper ammo crate
-    p.box((-0.34, -0.14, 0.88), (0.68, 0.44, 0.42), 'Pale timber', (0.0, 0.0, -0.18))
-    # Two ribbed fuel drums
-    for dx, dy, dmat in ((0.52, -0.52, 'Olive enamel'), (-0.08, 0.54, 'Rust steel')):
-        p.tube((dx, dy, 0.0), (dx, dy, 0.88), 0.29, 0.29, dmat, 8, False)
-        for hz in (0.28, 0.60):
-            p.tube((dx, dy, hz), (dx, dy, hz + 0.045), 0.31, 0.31, 'Cast iron', 8, False)
-    return _part_to_mesh(p, 'Prop · Crates and Fuel Drums')
+    """Framed military supply crates and ribbed 200L fuel drums, built via Forma."""
+    return load_forma_mesh('prop_crates', 'Prop · Crates and Fuel Drums', MATERIALS)
 
 
 def _create_barrel_cluster_mesh():
-    """Normandy oak cider barrels with iron hoops (two standing, one cradled)."""
-    p = Part()
-    for bx, by in ((-0.36, -0.18), (0.38, -0.10)):
-        p.tube((bx, by, 0.0), (bx, by, 0.46), 0.26, 0.31, 'Timber', 8, False)
-        p.tube((bx, by, 0.46), (bx, by, 0.92), 0.31, 0.26, 'Timber', 8, False)
-        for hz, hr in ((0.16, 0.285), (0.44, 0.32), (0.74, 0.285)):
-            p.tube((bx, by, hz), (bx, by, hz + 0.04), hr, hr, 'Rust steel', 8, False)
-    # Third barrel resting horizontally on timber chocks
-    p.box((0.02, 0.48, 0.08), (0.76, 0.14, 0.16), 'Creosote')
-    p.tube((-0.42, 0.48, 0.36), (0.02, 0.48, 0.36), 0.25, 0.30, 'Timber', 8, False)
-    p.tube((0.02, 0.48, 0.36), (0.46, 0.48, 0.36), 0.30, 0.25, 'Timber', 8, False)
-    return _part_to_mesh(p, 'Prop · Cider Barrels')
+    """Normandy oak cider barrels with stave belly and iron hoops, built via Forma."""
+    return load_forma_mesh('prop_barrels', 'Prop · Cider Barrels', MATERIALS)
 
 
 def _create_shrub_mesh(name, seed):
-    """Low Normandy hawthorn/hedge shrub cluster (6-8 faceted leaf clumps + woody stems)."""
-    rng = random.Random(seed)
-    random.seed(seed)
-    p = Part()
-    mats = ('Leaf shadow', 'Leaf olive', 'Leaf sage', 'Leaf light')
-    for i in range(4):
-        ang = math.tau * (i + rng.uniform(-0.2, 0.2)) / 4.0
-        p.tube((0.0, 0.0, -0.04), (math.cos(ang) * 0.42, math.sin(ang) * 0.42, rng.uniform(0.32, 0.56)), 0.055, 0.025, 'Twig', 5, False)
-    for i in range(7):
-        ang = math.tau * (i + rng.uniform(-0.2, 0.2)) / 7.0
-        dist = rng.uniform(0.08, 0.62) if i > 0 else 0.0
-        cz = rng.uniform(0.32, 0.72) if i > 0 else rng.uniform(0.54, 0.82)
-        rx = rng.uniform(0.36, 0.62)
-        ry = rng.uniform(0.34, 0.58)
-        rz = rng.uniform(0.28, 0.46)
-        p.oval((math.cos(ang) * dist, math.sin(ang) * dist, cz), (rx, ry, rz), mats[i % len(mats)], 5, 2, 0.28, False)
-    return _part_to_mesh(p, name)
+    """Low Normandy hawthorn shrub cluster, built via Forma (variants A/B)."""
+    stem = 'shrub_hawthorn_a' if seed % 2 == 1 else 'shrub_hawthorn_b'
+    return load_forma_mesh(stem, name, MATERIALS)
 
 
 def _create_grass_tuft_mesh(name, seed):

@@ -4,6 +4,90 @@ import * as T from '../runtime/vendor/fleet-three.mjs';
 import {CLOUD_SPEED, WIND, addTrauma, compassBearing, compassLabel, createRing, gust, impactWeight, shakeOffset} from '../lib/orchard-ambient.mjs';
 import {buildGrassGeometry, buildTreelineGeometry, lcg, scatterGrass, treelinePlan} from '../lib/orchard-scenery.mjs';
 import {coverHeight, fieldBounds, roadCover, terrainHeight} from '../lib/orchard-board.mjs';
+import {qualityKey, qualityPresets, renderRatio} from '../lib/orchard-quality.mjs';
+import {sampleTrackDust,trackSurface} from '../lib/orchard-track-dust.mjs';
+import {getMap} from '../lib/orchard-maps.mjs';
+import {buildingSites} from '../lib/orchard-skirmish-sites.mjs';
+import {landMotion} from '../lib/orchard-land-motion.mjs';
+import {batchStaticLand} from '../lib/orchard-land-batches.mjs';
+import {dressSkirmish} from '../lib/orchard-skirmish-detail.mjs';
+
+test('mill sails keep their pivot through batching and return to the same pose after a seek',()=>{
+    const root=new T.Group(),pivot=new T.Group();
+    pivot.userData.millSails=true;
+    pivot.position.set(0,14.8,-14.57);
+    const sail=new T.Mesh(new T.PlaneGeometry(1,7),new T.MeshStandardMaterial());
+    root.add(pivot,sail.clone());
+    pivot.add(sail);
+    batchStaticLand(root);
+    assert.equal(sail.parent,pivot);
+    const update=landMotion(root,{id:'windmill'});
+    update(2);
+    const start=pivot.rotation.z;
+    update(5);
+    assert.ok(pivot.rotation.z<start);
+    update(2);
+    assert.equal(pivot.rotation.z,start);
+    assert.deepEqual(pivot.position.toArray(),[0,14.8,-14.57]);
+});
+
+test('striped sleeves remain attached and move together without accumulating offsets',()=>{
+    const root=new T.Group(),fabric=new T.Group();
+    fabric.name='GEO-Striped_windsock_sleeves';
+    root.add(fabric);
+    for(const sign of [-1,1]){
+        const g=new T.BufferGeometry(),x=153*sign+.64,z=-24*sign;
+        g.setAttribute('position',new T.Float32BufferAttribute([x,9.16,z,x+1.6,7.68,z-5.6],3));
+        fabric.add(new T.Mesh(g));
+    }
+    const update=landMotion(root,{id:'airfield'});
+    const points=()=>fabric.children.map(o=>Array.from(o.geometry.attributes.position.array));
+    const initial=points();
+    update(11);
+    const first=points();
+    for(let i=0;i<2;i++){
+        assert.deepEqual(first[i].slice(0,3),initial[i].slice(0,3));
+        assert.notDeepEqual(first[i].slice(3),initial[i].slice(3));
+    }
+    update(22);assert.notDeepEqual(points(),first);
+    update(11);assert.deepEqual(points(),first);
+    update(11);assert.deepEqual(points(),first);
+});
+
+test('skirmish dressing stays on existing building plots',()=>{
+    for(const key of ['town','station','quayside','airfield']){
+        const root=new T.Group(),{board}=getMap(key),sites=buildingSites(board);
+        dressSkirmish(root,board);
+        assert.ok(root.children.length>0);
+        for(const piece of root.children){
+            const site=sites[piece.userData.siteId];
+            assert.ok(site?.building&&!site.facility);
+        }
+    }
+});
+
+test('track dust follows the land classification and stops when the vehicle is airborne',()=>{
+    const board=getMap('town').board;
+    const v={id:1,type:'sherman',speed:6,turnSpeed:0,angle:0,x:0,z:0};
+    const sample=()=>sampleTrackDust({offset:1,distance:.6,sequence:0},v,1/60,2,
+        board,trackSurface(board));
+    assert.ok(sample());
+    assert.deepEqual(sample(),sample());
+    v.lift=.5;
+    assert.equal(sample(),undefined);
+});
+
+test('graphics presets retain the balanced default and bound Retina and large-screen buffers', () => {
+    assert.equal(qualityKey(null), 'balanced');
+    assert.equal(qualityKey('constructor'), 'balanced');
+    const {performance, balanced, high} = qualityPresets;
+    assert.deepEqual([performance, balanced, high].map(p => renderRatio(p, 1440, 900, 2)), [1, 1.5, 2]);
+    assert.equal(renderRatio(high, 1440, 900, 1), 1.25);
+    for (const p of Object.values(qualityPresets)) {
+        const ratio = renderRatio(p, 7680, 4320, 2);
+        assert.ok(7680 * 4320 * ratio ** 2 <= p.pixels + 1);
+    }
+});
 
 test('the shared wind vector and cloud speed stay usable by every presentation layer', () => {
     const length = Math.hypot(WIND.x, WIND.z);
@@ -110,7 +194,21 @@ test('the grass buffer is made of real quads with an upright normal', () => {
     const areas = triangleAreas(geometry);
     assert.equal(areas.length, tufts.length * 4);
     for (const area of areas) assert.ok(area > .01, 'a grass triangle was degenerate');
-    const normal = geometry.attributes.normal;
+    const {normal, position, uv} = geometry.attributes;
+    for (let base = 0; base < position.count; base += 4) {
+        const edgeX = position.getX(base + 1) - position.getX(base);
+        const edgeZ = position.getZ(base + 1) - position.getZ(base);
+        const alignment = (-edgeZ * normal.getX(base) + edgeX * normal.getZ(base)) / Math.hypot(edgeX, edgeZ);
+        assert.ok(alignment > .999, 'lighting normal disagrees with the triangle winding');
+        for (const [bottom, top] of [[base, base + 3], [base + 1, base + 2]]) {
+            assert.equal(uv.getX(bottom), uv.getX(top));
+            assert.equal(uv.getY(bottom), 0);
+            assert.equal(uv.getY(top), 1);
+            assert.equal(position.getX(bottom), position.getX(top));
+            assert.equal(position.getZ(bottom), position.getZ(top));
+            assert.ok(position.getY(top) > position.getY(bottom));
+        }
+    }
     for (let i = 0; i < normal.count; i++) {
         assert.equal(normal.getY(i), 0, 'a blade normal pointed up');
         assert.ok(Math.abs(Math.hypot(normal.getX(i), normal.getZ(i)) - 1) < 1e-5);
@@ -127,4 +225,14 @@ test('the treeline buffer is solid geometry anchored on the ground', () => {
     for (let i = 0; i < base.count; i++) {
         assert.ok(position.getY(i) >= base.getX(i) - 1e-3, 'a tree part sank under the ground');
     }
+});
+
+test('the puff helper is declared before the branches that lift dust or smoke', async () => {
+    const {readFile} = await import('node:fs/promises');
+    const source = await readFile(new URL('../lib/orchard-render.mjs', import.meta.url), 'utf8');
+    const declared = source.indexOf('const addPuff=(type,opts)=>');
+    assert.ok(declared > 0, 'the puff helper is missing');
+    const firstPuff=source.indexOf("addPuff('");
+    assert.ok(firstPuff > declared, 'the first effect uses the puff helper after its declaration');
+    assert.equal(source.match(/const addPuff=\(type,opts\)=>/g).length, 1, 'the puff helper is declared twice');
 });

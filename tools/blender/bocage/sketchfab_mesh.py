@@ -7,12 +7,14 @@ import bpy
 import numpy as np
 
 
-def compact_source(source, dest):
+def compact_source(source, dest, *, static=False):
     with source.open('rb') as stream:
         _, _, _, size, _ = struct.unpack('<4sIII4s', stream.read(20))
         doc = json.loads(stream.read(size))
         stream.read(8)
         binary = stream.read()
+    if static:
+        doc.pop('animations', None)
     images = {im['bufferView']: im for im in doc.get('images', [])}
     colors = {doc['textures'][m['pbrMetallicRoughness']['baseColorTexture']['index']]['source']
               for m in doc['materials'] if 'baseColorTexture' in m['pbrMetallicRoughness']}
@@ -27,7 +29,7 @@ def compact_source(source, dest):
         if idx in images:
             im = images[idx]
             index = doc['images'].index(im)
-            alpha = (source.stem == 'm24-chaffee' and index in colors) or (source.stem == 'kv-1-e' and index in cutouts)
+            alpha = (source.stem == 'm24-chaffee' and index in colors) or (source.stem in {'kv-1-e', 'sdkfz-222', 'm8-greyhound', 'm4a2', 'm4-sherman-us'} and index in cutouts)
             codec = ['-c:v', 'png'] if alpha else ['-c:v', 'mjpeg', '-q:v', '3', '-pix_fmt', 'yuvj444p']
             chunk = subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', 'pipe:0',
                                     '-vf', "scale=w='min(iw,1024)':h='min(ih,1024)':force_original_aspect_ratio=decrease",

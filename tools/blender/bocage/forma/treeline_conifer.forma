@@ -1,0 +1,28 @@
+# Normalized horizon treeline sculpted spruce / cypress (z0=0.0, height=1.0, spread ~0.68)
+# Sculpted asymmetric evergreen whorls around a slender curved trunk.
+
+def bough_whorl(rx, ry, rz, tw=24, f=26) = sphere(1.0)
+  | scale(rx, ry, rz)
+  | deform("taper", axis=z, factor=-0.42, subdivs=2)
+  | deform("twist", axis=z, angle=tw)
+  | decimate(faces=f)
+
+trunk = sweep([(0.050 * cos(2 * pi * i / 6), 0.050 * sin(2 * pi * i / 6)) for i in range(6)],
+              bezier([(0.0, 0.0, 0.0), (0.010, -0.006, 0.24), (-0.005, 0.008, 0.56)], segs=4),
+              scale_end=0.42)
+  | mat("Trunk", color=(0.416, 0.353, 0.235), roughness=0.92)
+
+canopy_low = (bough_whorl(0.24, 0.20, 0.14, 24, 24) | rot(10, 0, 10) | move(0.11, 0.02, 0.30))
+  | add(bough_whorl(0.23, 0.20, 0.14, -22, 24) | rot(-8, 8, 128) | move(-0.07, 0.10, 0.32))
+  | add(bough_whorl(0.23, 0.19, 0.14, 20, 24) | rot(-8, -8, 245) | move(-0.05, -0.11, 0.31))
+  | add(bough_whorl(0.20, 0.18, 0.13, -24, 24) | rot(9, -6, 62) | move(0.08, -0.07, 0.46))
+  | add(bough_whorl(0.20, 0.17, 0.13, 24, 24) | rot(-7, 7, 196) | move(-0.08, 0.07, 0.48))
+  | mat("Canopy shadow", color=(0.208, 0.314, 0.173), roughness=0.90)
+
+canopy_mid = (bough_whorl(0.18, 0.16, 0.13, 22, 24) | rot(8, 5, 22) | move(0.06, 0.05, 0.63))
+  | add(bough_whorl(0.18, 0.16, 0.13, -22, 24) | rot(-8, -5, 165) | move(-0.06, -0.05, 0.65))
+  | add(bough_whorl(0.15, 0.14, 0.12, 20, 22) | rot(6, -6, 95) | move(0.03, -0.04, 0.77))
+  | mat("Canopy mid", color=(0.263, 0.384, 0.212), roughness=0.88)
+
+canopy_light = bough_whorl(0.12, 0.11, 0.16, 18, 24) | move(0.0, 0.0, 0.88)
+  | mat("Canopy light", color=(0.337, 0.467, 0.259), roughness=0.86)

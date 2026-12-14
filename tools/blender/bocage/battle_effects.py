@@ -7,7 +7,7 @@ from mathutils import Vector
 
 from geometry import Part, MATERIALS, collection, mat, root
 from landscape import elevation
-from sequence import key, pulse
+from sequence import VEHICLES, key, pulse
 from story import BEATS, DURATION, FPS, UNITS, cue_times, sample
 
 
@@ -64,13 +64,8 @@ def make_forms(volume):
     return forms
 
 
-def recoil(unit,hull,turret,slide,times):
-    coll=hull.users_collection[0]
-    body=root('Sprung_body_'+unit.call,coll,parent=hull)
-    body['suspensionId']=unit.call
-    for part in list(hull.children):
-        if part!=body and 'shoeCount' not in part and 'rollingRadius' not in part and 'GEO-Suspension ' not in part.name:
-            part.parent=body
+def recoil(unit,turret,slide,times):
+    body = turret.parent
     # In the film the barrel snaps in first. The much heavier body rocks once
     # above the planted running gear, with a smaller return in the opposite direction.
     travel=.41 if unit.sherman else .47
@@ -129,9 +124,10 @@ def effects(rigs,volume):
     for unit in UNITS:
         hull,turret=rigs[unit.call]
         slide=next(o for o in turret.children if o.get('slide'))
-        mouth=(3.426,0,2.50) if unit.sherman else (4.487,0,2.39)
+        spec = VEHICLES['sherman' if unit.sherman else 'panzer4']
+        mouth = (spec['tipX'], -spec.get('tipSide', 0), spec['tipZ'])
         times=[cue_times(i)[0] for i,(_,who,_) in enumerate(BEATS) if who==unit.call]
-        recoil(unit,hull,turret,slide,times)
+        recoil(unit,turret,slide,times)
         flash=stamp('flash','Flash_'+unit.call,mouth,slide,not unit.sherman)
         flash['splayed']=not unit.sherman
         pulse(flash,times,[(-1/FPS,.001),(0,1.42),(1/FPS,.59),(2/FPS,.001)])
@@ -141,7 +137,7 @@ def effects(rigs,volume):
         lamp=bpy.data.objects.new('Muzzle spill '+unit.call,light)
         air.objects.link(lamp)
         lamp.parent=slide
-        lamp.location=(mouth[0]+.24,0,mouth[2])
+        lamp.location=(mouth[0]+.24,mouth[1],mouth[2])
         for t in times:
             for f,power in [(-1,0),(0,1100),(1,270),(2,0)]:
                 key(light,'energy',t+f/FPS,power)

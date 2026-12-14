@@ -309,12 +309,21 @@ def ground_cover(coll):
     bloom.finish('Corn poppies and field flowers',coll)
 
 
+FARM_FENCES = [(-35,-24,2.4),(-16,-8,1.8),(14,25,11.5),(-38,-27,-11.9),(21,36,-10.5)]
+FARM_POLES = [(-38,1.0),(-25,1.3),(-12,1.65),(1,2.5),(15,2.1),(28,1.25),(39,1.0)]
+
+
+def pole_timber(wood,x,y):
+    wood.tube((x,y,elevation(x,y)),(x+.08,y,4.88),.11,.071,'Creosote',10)
+    wood.box((x+.08,y,4.64),(.17,1.15,.12),'Timber')
+
+
 def farm_fittings(coll):
     wood,metal=Part(),Part()
     def plank(a,b,w,h,material):
         a,b=Vector(a),Vector(b)
         wood.box((a+b)*.5,(w,h,(b-a).length),material,(b-a).to_track_quat('Z','Y').to_euler())
-    for start,end,y in [(-35,-24,2.4),(-16,-8,1.8),(14,25,11.5),(-38,-27,-11.9),(21,36,-10.5)]:
+    for start,end,y in FARM_FENCES:
         count=round((end-start)/1.64)+1
         for j in range(count):
             x=start+(end-start)*j/(count-1)
@@ -328,11 +337,9 @@ def farm_fittings(coll):
                 broken=(j==1 and k==1)
                 plank((x,yy,z+h),(x+(xx-x)*.83 if broken else xx,y2,elevation(xx,y2)+(.12 if broken else h)),.067,.098,'Timber')
     # Telephone wires sag between two ceramic crossarms across the back of the lane.
-    poles=[(-38,1.0),(-25,1.3),(-12,1.65),(1,2.5),(15,2.1),(28,1.25),(39,1.0)]
+    poles=FARM_POLES
     for x,y in poles:
-        z=elevation(x,y)
-        wood.tube((x,y,z),(x+.08,y,4.88),.11,.071,'Creosote',10)
-        wood.box((x+.08,y,4.64),(.17,1.15,.12),'Timber')
+        pole_timber(wood,x,y)
         for dy in [-.44,.44]:
             for h,r in [(4.71,.052),(4.77,.077),(4.82,.065)]:
                 metal.tube((x+.08,y+dy,h),(x+.08,y+dy,h+.048),r,r,'Porcelain',12)

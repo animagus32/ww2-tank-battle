@@ -37,6 +37,8 @@ scene.collection.objects.link(camera);scene.camera=camera;camera.data.type='ORTH
 out=root/'runtime/bocage/garage'
 out.mkdir(exist_ok=True)
 for key,spec in catalog.items():
+    if spec['rig'] not in rigs:
+        continue
     rig=rigs[spec['rig']]
     for other in rigs.values():
         for part in other.children_recursive:part.hide_render=other!=rig

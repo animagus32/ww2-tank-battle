@@ -9,6 +9,7 @@ import {MeshoptDecoder} from '../runtime/vendor/meshopt-decoder.mjs';
 import vehicles from '../lib/orchard-vehicles.json' with {type: 'json'};
 import {terrainHeight, townBoard} from '../lib/orchard-board.mjs';
 import {gunVector, muzzle} from '../lib/orchard-game.mjs';
+import {bindGunPivot} from '../lib/orchard-fx.mjs';
 import {english} from '../lib/i18n/translate.mjs';
 import {
     FACTION_TEXT,
@@ -31,10 +32,12 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const MUSEUM_URL_PREFIXES = [
+    'https://www.parismuseescollections.paris.fr/', 'https://www.oorlogsmuseum.nl/',
     'https://tankmuseum.org/',
     'https://www.museostorico.com/',
     'https://www.panssarimuseo.fi/',
-    'http://cmaf.ru/',
+    'http://cmaf.ru/', 'https://commons.wikimedia.org/wiki/File:',
+    'https://americangimuseum.org/', 'https://www.americanheritagemuseum.org/',
 ];
 
 test('tank exhibit catalog covers the whole battle roster with valid credits', () => {
@@ -42,7 +45,8 @@ test('tank exhibit catalog covers the whole battle roster with valid credits', (
         'sherman', 'chaffee', 'pershing',
         'panzer4', 'tiger1', 'tiger2',
         't34', 'kv1', 'kv2',
-        'm1542',
+        'm1542', 'greyhound', 'sdkfz222', 'humber4', 'panhard178',
+        'churchill7', 'm4a2', 'staghound',
     ]);
     // The exhibit now shows every battle vehicle, so nothing may stay outside the catalogue.
     const battleOnly = Object.keys(vehicles).filter(id => !tankOrder.includes(id)).sort();
@@ -52,7 +56,7 @@ test('tank exhibit catalog covers the whole battle roster with valid credits', (
     const factions = tankOrder.map(id => tankRecords[id].faction);
     assert.deepEqual(
         factions.reduce((acc, f) => (acc[f] = (acc[f] || 0) + 1, acc), {}),
-        {us: 3, de: 3, su: 3, it: 1},
+        {us: 4, de: 4, su: 3, it: 1, gb: 3, fr: 2},
     );
     for (const id of tankOrder) {
         assert.ok(FACTION_TEXT[tankRecords[id].faction], `Missing faction label for ${id}`);
@@ -66,8 +70,8 @@ test('tank exhibit catalog covers the whole battle roster with valid credits', (
         assert.equal(rec.faction, spec.faction);
         assert.equal(rec.armor, spec.armor);
         assert.equal(rec.mobility, spec.mobility);
-        assert.ok(rec.credit.url.startsWith('https://sketchfab.com/3d-models/') || rec.credit.url.startsWith('https://tankmuseum.org/'));
-        assert.equal(rec.credit.license, 'CC BY 4.0');
+        assert.ok(rec.credit.url.startsWith('https://sketchfab.com/3d-models/') || MUSEUM_URL_PREFIXES.some(prefix=>rec.credit.url.startsWith(prefix)));
+        assert.equal(rec.credit.license, id === 'greyhound' ? 'CC BY-SA 4.0' : 'CC BY 4.0');
         assert.ok(MUSEUM_URL_PREFIXES.some(prefix => rec.museumUrl.startsWith(prefix)), rec.museumUrl);
         if (rec.archive) {
             assert.ok(fs.existsSync(path.join(ROOT, 'runtime/bocage', rec.archive.file)), rec.archive.file);
@@ -181,7 +185,7 @@ test('clampAim, recoilKick and hullRock respect boundaries and decay cleanly', (
     assert.ok(fs.existsSync(path.join(ROOT, 'tools/blender/bocage/cannon-ref.flac')));
 });
 
-test('tank-exhibit.html contains all 10 cards, valid runtime asset paths, and complete English i18n coverage', () => {
+test('tank-exhibit.html contains all vehicle cards, valid runtime asset paths, and complete English i18n coverage', () => {
     const html = fs.readFileSync(path.join(ROOT, 'tank-exhibit.html'), 'utf8');
     for (const id of tankOrder) {
         assert.ok(html.includes(`data-id="${id}"`), `Missing card for ${id}`);
@@ -223,7 +227,7 @@ test('tank-exhibit.html contains all 10 cards, valid runtime asset paths, and co
         '三维坦克藏品，可拖动旋转，滚轮或双指缩放，点击炮塔或炮管可试射',
         '诺曼底　／　1944 年夏',
         '装甲图鉴',
-        '十款二战参战坦克三维检视',
+        '十七款二战装甲车辆三维检视',
         '本页面需由本机服务提供：在项目目录运行 make run，再访问 http://127.0.0.1:8023/tank-exhibit.html；离线单文件版本请直接打开 dist/tank-exhibit.html。直接双击 HTML 时浏览器会按跨源策略拦截模块脚本，所以按钮没有响应。',
         '浏览三维模型　→',
         '观察位置',
@@ -247,7 +251,7 @@ test('tank-exhibit.html contains all 10 cards, valid runtime asset paths, and co
         '参战坦克藏品',
         '装甲藏品',
         '美军三款 · 德军三款',
-        '美军三款 · 德军三款 · 苏军三款 · 意军一款',
+        '美军四款 · 德军四款 · 苏军三款 · 意军一款 · 英军三款 · 法军两款',
         '关闭',
         '点击主炮试射',
         '点击开关履带试转',
@@ -257,7 +261,7 @@ test('tank-exhibit.html contains all 10 cards, valid runtime asset paths, and co
         '）为底音，叠加近距冲击波与炮闩回弹合成 75 mm 与 88 mm 两种口径。',
         '主炮实录底音取自美国西点军校军乐团公有领域录音 ',
         '，经变调采样与冲击波叠加生成 75 mm 与 88 mm 炮声。',
-        '九款基础外观源自 Sketchfab 公开作品（CC BY 4.0），M26 潘兴由本项目 Blender 源码构建。所有车型均绑定炮塔回转、身管俯仰与后座、负重轮及左右履带动画，并为 M4 谢尔曼补绘橄榄色涂装与炮塔白星。装甲格数、机动系数及主炮表现沿用「果园防线」街机对战设定。苏军三款与意军一款属同一街机设定，未参加诺曼底战斗；KV-2 的炮塔重逾十二吨，按史实只在平地微幅回转。',
+        '本展览改编了十六款 Sketchfab 模型，其中 M8 灰狗沿用 CC BY-SA 4.0，其余十五款采用 CC BY 4.0。T17E1 猎鹿犬由本项目建模。各车具有独立的炮塔和行走机构。美军 M4 谢尔曼和 M26 潘兴保留原作贴图。装甲格数、机动系数及主炮表现沿用「果园防线」街机对战设定。苏军三款与意军一款属同一街机设定，未参加诺曼底战斗；KV-2 的炮塔重逾十二吨，按史实只在平地微幅回转。',
     ];
 
     for (const s of stringsToCheck) {
@@ -308,7 +312,25 @@ test('split tank GLBs keep belt morph targets wrapping around sprockets without 
             gltf.scene.updateMatrixWorld(true);
             gltf.scene.traverse(o => { if (o.userData?.unitId) roots.push(o); });
         }
-        assert.equal(roots.length, 10);
+        assert.equal(roots.length, tankOrder.length);
+
+        // The Eagle 7 shield pitches with the barrel, but stays put during recoil.
+        const pershing = roots.find(root => root.userData.unitId === 'M26').clone(true);
+        let slide, shield;
+        pershing.traverse(node => {
+            if (node.userData.slide) slide = node;
+            if (node.userData.elevates) shield = node;
+        });
+        assert.ok(slide && shield);
+        const pivot = bindGunPivot(slide, vehicles.pershing);
+        const atRest = shield.getWorldPosition(new T.Vector3());
+        pivot.rotation.z = 0.2;
+        const before = shield.getWorldPosition(new T.Vector3());
+        assert.ok(atRest.distanceTo(before) > 0.1);
+        assert.ok(before.distanceTo(slide.getWorldPosition(new T.Vector3())) < 1e-5);
+        slide.position.x -= 0.78;
+        assert.ok(before.equals(shield.getWorldPosition(new T.Vector3())));
+        assert.ok(Math.abs(before.distanceTo(slide.getWorldPosition(new T.Vector3())) - 0.78) < 1e-5);
 
         const v0 = new T.Vector3();
         const v1 = new T.Vector3();
@@ -318,7 +340,8 @@ test('split tank GLBs keep belt morph targets wrapping around sprockets without 
             const invRoot = root.matrixWorld.clone().invert();
             const belts = [];
             root.traverse(o => { if (o.isMesh && o.morphTargetInfluences?.length) belts.push(o); });
-            assert.equal(belts.length, 2, `${root.name} should have 2 belt meshes`);
+            const spec=Object.values(vehicles).find(v=>v.rig===root.userData.unitId);
+            assert.equal(belts.length, spec.wheels?0:2, `${root.name} should have 2 belt meshes`);
             for (const belt of belts) {
                 const pos = belt.geometry.attributes.position;
                 const morph = belt.geometry.morphAttributes.position[0];
@@ -380,7 +403,7 @@ test('split tank GLBs keep belt morph targets wrapping around sprockets without 
                 assert.ok(rMax <= limit, `${root.name} ${axle.name} exceeds rollingRadius (${rMax.toFixed(3)}m > ${limit.toFixed(3)}m)`);
             }
         }
-        assert.deepEqual(seen, new Set(['218', '413', 'M24', 'M26', 'TigerI', 'TigerII', 'T34', 'KV1', 'M1542', 'KV2']));
+        assert.deepEqual(seen, new Set(['218', '413', 'M24', 'M26', 'TigerI', 'TigerII', 'T34', 'KV1', 'M1542', 'KV2', 'M8', 'Sd222', 'HumberIV', 'AMD178', 'ChurchillVII', 'M4A2', 'StaghoundI']));
 
         let chaffeeBody = null;
         for (const root of roots) {

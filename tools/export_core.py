@@ -17,7 +17,12 @@ from tempfile import NamedTemporaryFile
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "runtime/fleet"
-IMPORT = re.compile(r"""(^import\s+(?:[^;'"]*?\sfrom\s*)?)(['"])(\.{1,2}/[^'"]+)\2""", re.MULTILINE)
+STATIC_IMPORT = re.compile(r"""(^import\s+(?:[^;'"]*?\sfrom\s*)?)(['"])(\.{1,2}/[^'"]+)\2""", re.MULTILINE)
+STATIC_REEXPORT = re.compile(
+    r"""(^[ \t]*export\s*(?:\{[^{};]*\}|\*(?:\s+as\s+[\w$]+)?)\s*from\s*)(['"])(\.{1,2}/[^'"]+)\2""",
+    re.MULTILINE,
+)
+DYNAMIC_IMPORT = re.compile(r"""(\bimport\s*\(\s*)(['"])(\.{1,2}/[^'"]+)\2(?=\s*[,)])""")
 
 
 def data_url(data, mime):
@@ -66,7 +71,9 @@ def module_map(entry, root=None):
                 child = (path.parent / match[3]).resolve()
                 return match[1] + match[2] + visit(child) + match[2]
 
-            source = IMPORT.sub(resolve, path.read_text())
+            source = STATIC_IMPORT.sub(resolve, path.read_text())
+            source = STATIC_REEXPORT.sub(resolve, source)
+            source = DYNAMIC_IMPORT.sub(resolve, source)
             mime = "application/json" if path.suffix == ".json" else "text/javascript"
             imports[key] = data_url(source.encode(), mime)
         return key

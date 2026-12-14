@@ -39,11 +39,15 @@ def _track_loop(coll, body, side, offset):
         (-.92, 1.15), (-1.78, 1.16), (-2.46, 1.11), (-2.84, .98), (-2.96, .76),
         (-2.95, .54), (-2.72, .34), (-1.98, .055),
     ]
+    track_shoes(coll, body, side, offset, nodes, .54, .152, 'M26')
+
+
+def track_shoes(coll, body, side, offset, nodes, width, pitch, name):
+    """A closed centreline drives a whole number of equally spaced, animated shoes."""
     lines = [(Vector(a), Vector(b)) for a, b in zip(nodes, nodes[1:])]
     lengths = [(b - a).length for a, b in lines]
     total = sum(lengths)
-    n = round(total / .152)
-    width = .54
+    n = round(total / pitch)
     p = Part()
     for i in range(n):
         dist = (i + .5) * total / n
@@ -68,7 +72,7 @@ def _track_loop(coll, body, side, offset):
             axle(p, *shoe(.056, k * width * .49, .004), .026, .06, SHOE, 6)
         p.box(shoe(0, 0, -.070), (.064, .054, .10), SHOE, (0, -ang, 0))
 
-    belt = p.finish('M26 tread ' + ('L' if side > 0 else 'R'), coll, body)
+    belt = p.finish(name + ' tread ' + ('L' if side > 0 else 'R'), coll, body)
     belt['shoeCount'] = n
     belt['shoePitch'] = total / n
     belt['trackOffset'] = -side * offset

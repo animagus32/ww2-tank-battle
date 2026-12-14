@@ -1,0 +1,18 @@
+{
+  "water": [42,77.5],
+  "bridges": [
+    {"id":"west","x":-57,"width":10},
+    {"id":"central","x":0,"width":10.8},
+    {"id":"east","x":62,"width":10}
+  ],
+  "arcades": {"xs":[-68,68],"offsets":[-5.5,0],"z":-6,"width":8},
+  "market": {"x":68,"z":25,"shift":5},
+  "mills": {"xs":[-60,-25],"z":114,"width":10},
+  "freight": {"x":49,"z":116,"width":10},
+  "sectors": [
+    {"id":"A","x":55,"z":6,"r":8},
+    {"id":"B","x":0,"z":34,"r":8},
+    {"id":"C","x":-60,"z":114,"r":8},
+    {"id":"D","x":36,"z":91,"r":8}
+  ]
+}

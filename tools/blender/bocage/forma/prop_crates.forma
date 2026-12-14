@@ -1,0 +1,28 @@
+# Military supply/ammo crates with framed battens & two ribbed 200L fuel drums
+
+def framed_crate(sx, sy, sz) = box(sx, sy, sz)
+  | inset(sides, 0.06, depth=-0.025)
+
+def drum_body() = revolve([
+  (0.285, 0.0), (0.295, 0.02), (0.286, 0.26), (0.312, 0.29),
+  (0.286, 0.32), (0.286, 0.56), (0.312, 0.59), (0.286, 0.62),
+  (0.295, 0.86), (0.285, 0.88), (0.255, 0.88), (0.255, 0.84), (0.0, 0.84)
+], segs=12)
+
+crates_dark = framed_crate(0.94, 0.62, 0.68) | rot(0, 0, 5) | move(-0.42, -0.18, 0.34)
+  | mat("Timber", color=(0.541, 0.443, 0.306), roughness=0.86)
+
+crates_pale = (framed_crate(0.72, 0.56, 0.56) | rot(0, 0, -13) | move(0.46, 0.18, 0.28))
+  | add(framed_crate(0.68, 0.44, 0.42) | rot(0, 0, -10) | move(-0.34, -0.14, 0.88))
+  | mat("Pale timber", color=(0.714, 0.627, 0.482), roughness=0.86)
+
+crate_straps = box(0.98, 0.66, 0.08) | rot(0, 0, 5) | move(-0.42, -0.18, 0.34)
+  | mat("Creosote", color=(0.322, 0.278, 0.224), roughness=0.88)
+
+drum_olive = drum_body() | move(0.52, -0.52, 0.0)
+  | add(cyl(0.042, 0.04, segs=8, at=(0.64, -0.52, 0.85)))
+  | mat("Olive enamel", color=(0.376, 0.392, 0.255), metallic=0.18, roughness=0.64)
+
+drum_rust = drum_body() | move(-0.08, 0.54, 0.0)
+  | add(cyl(0.042, 0.04, segs=8, at=(0.04, 0.54, 0.85)))
+  | mat("Rust steel", color=(0.314, 0.267, 0.224), metallic=0.40, roughness=0.68)

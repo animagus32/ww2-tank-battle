@@ -6,10 +6,12 @@ import random
 
 import bpy
 import numpy as np
-from mathutils import Vector, noise
+from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
+from forma_assets import load_forma_mesh
 from geometry import Part, collection, MATERIALS, linear
-from landscape import TREE_SITES
+from landscape import FARM_POLES, TREE_SITES, pole_timber
+from drive_props import low_field_ridge, wooden_prop
 from mapspec import MapSpec
 from town import (
     FIELD_X, FIELD_Y, PLAZA_BOUNDS, TOWN_BRICKS, TOWN_LANDMARKS, TOWN_PATROL,
@@ -133,90 +135,27 @@ def _build_foliage_crown(part, rng, leaf_mats, branches, crown_scale=1.0, z_shif
 
 
 def _canopy_forms(coll):
-    """Create 3 shared organic multi-branch tree meshes + 3 inner orchard crown meshes."""
-    forms = []
-    leaf_mats = ('Leaf shadow', 'Leaf olive', 'Leaf sage', 'Leaf light')
-    # (seed, trunk_h, crown_scale, z_shift, bough_count)
-    outer_specs = [
-        (41, 1.72, 1.05, 0.00, 7),  # Broad Normandy apple/orchard silhouette
-        (73, 1.98, 1.12, 0.22, 8),  # Taller hedgerow oak silhouette
-        (109, 1.85, 0.96, 0.12, 7), # Airy forked elm/park silhouette
+    """Load 3 sculpted Forma tree meshes and 3 yaw-varied inner orchard crown meshes."""
+    forms = [
+        load_forma_mesh('tree_apple', 'Canopy form 0', MATERIALS),
+        load_forma_mesh('tree_oak', 'Canopy form 1', MATERIALS),
+        load_forma_mesh('tree_elm', 'Canopy form 2', MATERIALS),
     ]
-    for variant, (seed, trunk_h, crown_scale, z_shift, bough_count) in enumerate(outer_specs):
-        rng = random.Random(seed)
-        part = Part()
-        # Flared root collar + slightly crooked segmented main trunk
-        bend_x = rng.uniform(-0.10, 0.10)
-        bend_y = rng.uniform(-0.10, 0.10)
-        crotch = (bend_x * 1.4, bend_y * 1.4, trunk_h)
-        part.tube((0.0, 0.0, -0.12), (bend_x * 0.35, bend_y * 0.35, 0.48), 0.30, 0.21, 'Bough', 6, False)
-        part.tube((bend_x * 0.35, bend_y * 0.35, 0.44), crotch, 0.21, 0.16, 'Bough', 6, False)
-        # Exposed surface root buttresses
-        for r_idx in range(3):
-            ra = math.tau * (r_idx + rng.uniform(-0.12, 0.12)) / 3.0
-            part.tube(
-                (math.cos(ra) * 0.14, math.sin(ra) * 0.14, 0.34),
-                (math.cos(ra) * 0.44, math.sin(ra) * 0.44, -0.10),
-                0.10, 0.055, 'Bough', 5, False,
-            )
-
-        # Primary forked boughs + secondary upper twigs
-        tips = []
-        n_primary = 4 if variant != 1 else 5
-        for bi in range(n_primary):
-            ang = math.tau * (bi + rng.uniform(-0.16, 0.16)) / n_primary + variant * 0.45
-            reach = rng.uniform(0.95, 1.45) * crown_scale
-            mid_z = trunk_h + rng.uniform(0.65, 1.02)
-            mid = (crotch[0] + math.cos(ang) * reach * 0.62, crotch[1] + math.sin(ang) * reach * 0.62, mid_z)
-            part.tube(crotch, mid, 0.115, 0.072, 'Bough', 5, False)
-            # Fork each primary bough into 2 diverging secondary limbs
-            for fork_sign in (-1, 1):
-                fang = ang + fork_sign * rng.uniform(0.32, 0.58)
-                freach = rng.uniform(0.65, 1.05) * crown_scale
-                tip = (
-                    mid[0] + math.cos(fang) * freach,
-                    mid[1] + math.sin(fang) * freach,
-                    mid_z + rng.uniform(0.45, 0.92),
-                )
-                part.tube(mid, tip, 0.068, 0.032, 'Twig', 5, False)
-                if len(tips) < bough_count:
-                    tips.append(tip)
-
-        # Central leader branch reaching into upper crown
-        leader_top = (crotch[0] + rng.uniform(-0.22, 0.22), crotch[1] + rng.uniform(-0.22, 0.22), trunk_h + 1.38 + z_shift * 0.5)
-        part.tube(crotch, leader_top, 0.10, 0.045, 'Bough', 5, False)
-
-        random.seed(seed)
-        _build_foliage_crown(part, rng, leaf_mats, tips, crown_scale=crown_scale, z_shift=z_shift)
-        obj = part.finish(f'Canopy form {variant}', coll)
-        forms.append(obj.data)
-        bpy.data.objects.remove(obj, do_unlink=True)
-
-    # 3 shared crown-only forms (upper twigs + 15-16 faceted clusters) for the 14 living inner orchard trees
-    crown_forms = []
-    for variant, seed in enumerate((211, 241, 277)):
-        rng = random.Random(seed)
-        part = Part()
-        tips = []
-        n_boughs = 6
-        for bi in range(n_boughs):
-            ang = math.tau * (bi + rng.uniform(-0.15, 0.15)) / n_boughs + variant * 0.5
-            reach = rng.uniform(0.95, 1.38)
-            base = (math.cos(ang) * 0.18, math.sin(ang) * 0.18, 1.55)
-            tip = (math.cos(ang) * reach, math.sin(ang) * reach, rng.uniform(2.35, 2.85))
-            part.tube(base, tip, 0.065, 0.028, 'Twig', 5, False)
-            tips.append(tip)
-        random.seed(seed)
-        _build_foliage_crown(part, rng, leaf_mats, tips, crown_scale=0.96, z_shift=-0.12)
-        obj = part.finish(f'Inner crown {variant}', coll)
-        crown_forms.append(obj.data)
-        bpy.data.objects.remove(obj, do_unlink=True)
+    crown_base = load_forma_mesh('inner_crown', 'Inner crown 0', MATERIALS)
+    crown_forms = [crown_base]
+    for variant, ang in ((1, math.tau / 3.0), (2, 2.0 * math.tau / 3.0)):
+        c = crown_base.copy()
+        c.name = f'Inner crown {variant}'
+        c.transform(Matrix.Rotation(ang, 4, 'Z'))
+        c.update()
+        crown_forms.append(c)
     return forms, crown_forms
 
 
 def countryside(spec):
     coll = collection('Distant countryside')
     rng = random.Random(812)
+    MATERIALS.clear()
     MATERIALS.update({m.name: m for m in bpy.data.materials})
     if spec.prune_film:
         _prune_film_details()
@@ -315,11 +254,54 @@ def countryside(spec):
     farms.finish('Farmsteads on the horizon', coll)
 
     spec.build(coll)
+    if spec.id=='town':
+        # The film asset batches these panels together with the telephone poles.
+        old=bpy.data.objects['GEO-Boundary fences, posts and crossarms']
+        film_coll=old.users_collection[0]
+        bpy.data.objects.remove(old,do_unlink=True)
+        wood=Part()
+        for x,y in FARM_POLES:
+            pole_timber(wood,x,y)
+        wood.finish('Fence line telephone poles and crossarms',film_coll)
+        # The larger battle map has buildings where four of the film's fence runs stood.
+        field_edges=((-43,-32,36.4),(-16,-8,1.8),(8,19,13.5),(-42,-31,-35.9),(33,48,-36.5))
+        for i,(start,end,y) in enumerate(field_edges):
+            count=round((end-start)/4)
+            width=(end-start)/count
+            for j in range(count):
+                x=start+(j+.5)*width
+                wooden_prop(coll,f'town-fence-{i}-{j}','fence',x,y,town_elevation(x,y),width=width)
+        for i,(x,y) in enumerate(((-69,-5),(47,-9))):
+            wooden_prop(coll,f'town-case-{i}','crate',x,y,town_elevation(x,y),.17,1.48)
+        low_field_ridge(coll,'Low orchard field entrance',-72,-52,town_elevation(-72,-52),.18)
     return coll
 
 
-def surface_tree(objects, low_only=False):
+def mesh_parts(mesh):
+    """Identify closed pieces inside one assembly, including inward-wound pieces."""
+    parent=list(range(len(mesh.vertices)))
+    def root(i):
+        while parent[i]!=i:
+            parent[i]=parent[parent[i]]
+            i=parent[i]
+        return i
+    for edge in mesh.edges:
+        a,b=edge.vertices
+        parent[root(a)]=root(b)
+    ids={}
+    vertex_parts=[ids.setdefault(root(i),len(ids)) for i in range(len(parent))]
+    face_parts=[vertex_parts[p.vertices[0]] for p in mesh.polygons]
+    counts=[0]*len(ids)
+    for face,part in zip(mesh.polygons,face_parts):
+        counts[part]+=face.loop_total
+    for edge in mesh.edges:
+        counts[vertex_parts[edge.vertices[0]]]-=2
+    return vertex_parts,face_parts,[count==0 for count in counts]
+
+
+def surface_tree(objects, low_only=False, parts=None):
     verts, faces = [], []
+    cached_parts={}
     deps = bpy.context.evaluated_depsgraph_get()
     for orig in objects:
         obj = orig.evaluated_get(deps)
@@ -327,6 +309,17 @@ def surface_tree(objects, low_only=False):
         offset = len(verts)
         vv = [obj.matrix_world @ v.co for v in mesh.vertices]
         verts.extend(vv)
+        if parts is not None:
+            key=orig.data.as_pointer()
+            if key not in cached_parts:
+                cached_parts[key]=mesh_parts(mesh)
+            vertex_ids,face_ids,closed=cached_parts[key]
+            first=len(parts['bounds'])
+            bottom=[float('inf')]*len(closed)
+            for v,i in zip(vv,vertex_ids):
+                bottom[i]=min(bottom[i],v.z)
+            parts['bounds'].extend(zip(bottom,closed))
+            parts['faces'].extend(first+i for i in face_ids)
         faces.extend(
             tuple(v + offset for v in p.vertices)
             for p in mesh.polygons
@@ -339,13 +332,14 @@ def surface_tree(objects, low_only=False):
 def town_obstacles(extra, film):
     """The town keeps its buildings, courtyard walls and cider-farm furniture as cover."""
     buildings = [o for o in extra.objects if 'plot' in o]
-    courtyard = [o for o in extra.objects if 'Courtyard Walls' in o.name]
+    courtyard = [o for o in extra.objects if 'Courtyard Walls' in o.name or
+                 (o.get('orchardBank') and not o.get('driveSurface')) or o.name.startswith('Supply Crates ')]
     farm = [o for o in film if o.users_collection[0].name == COLLECTIONS[1]
             and 'insulator' not in o.name.lower() and 'stencil' not in o.name.lower()]
     hard_farm = [o for o in film if o.users_collection[0].name == COLLECTIONS[1]
                  and not any(tag in o.name.lower() for tag in PENETRABLE_PROPS)]
     trunks = [o for o in film if 'Orchard trunks' in o.name]
-    return buildings + courtyard + farm, buildings + courtyard + hard_farm, [], trunks
+    return buildings + [o for o in courtyard if not o.get('softCrest')] + farm, buildings + courtyard + hard_farm, [], trunks
 
 
 TOWN_SPEC = MapSpec(
@@ -381,10 +375,12 @@ TOWN_SPEC = MapSpec(
 
 def driving_surface(path, extra, spec):
     objects = [o for name in spec.film_collections for o in bpy.data.collections[name].objects if o.type == 'MESH']
-    land = surface_tree([o for o in extra.objects if spec.ground_match in o.name])
+    land = surface_tree([o for o in extra.objects if spec.ground_match in o.name or o.get('driveSurface')])
     masonry_objs, hard_objs, soft_objs, trunk_objs = spec.obstacle_sets(extra, objects)
-    masonry = surface_tree(masonry_objs)
-    hard_cover = surface_tree(hard_objs)
+    parts={'faces':[],'bounds':[]} if spec.layered_cover else None
+    shared=hard_objs is masonry_objs
+    masonry = surface_tree(masonry_objs,parts=parts if shared else None)
+    hard_cover = masonry if shared else surface_tree(hard_objs,parts=parts)
     soft_cover = surface_tree(soft_objs) if soft_objs else None
     trunks = surface_tree(trunk_objs, True) if trunk_objs else None
 
@@ -392,40 +388,90 @@ def driving_surface(path, extra, spec):
         point = tree.ray_cast((x, -z, 24), (0, 0, -1))[0]
         return point.z if point else -0.3
 
+    # Pair crossings per connected solid before unioning them. Blender arches
+    # and lintels can overlap or have opposite winding in a single assembly.
+    def vertical_profile(x, z, floor):
+        cursor=48.0
+        crossings={}
+        while cursor > floor:
+            point, _, face, _ = hard_cover.ray_cast((x, -z, cursor), (0, 0, -1))
+            if point is None or point.z < floor - .05:
+                break
+            height = max(0, round((point.z - floor) * 10))
+            crossings.setdefault(parts['faces'][face],[]).append(height)
+            cursor = point.z - .002
+        bands=[]
+        for part,heights in crossings.items():
+            bottom,closed=parts['bounds'][part]
+            if closed:
+                if len(heights)%2:
+                    heights.append(min(heights[-1],max(0,round((bottom-floor)*10))))
+                bands.extend(zip(heights[1::2],heights[::2]))
+            else:
+                bands.extend((h,h) for h in heights)
+        merged = []
+        for low, high in sorted(bands):
+            if merged and low <= merged[-1] + 1:
+                merged[-1] = max(merged[-1], high)
+            else:
+                merged.extend((low, high))
+        return tuple(merged)
+
     tree_sites = [(x, -y) for x, y, _, _ in TREE_SITES] if spec.inner_canopies else []
     field_trees = [
         (o.location.x, -o.location.y)
         for o in extra.objects
         if o.name.startswith(('Field apple', 'Windbreak apple'))
-        and abs(o.location.x) < FIELD_X + 2
-        and abs(o.location.y) < FIELD_Y + 2
+        and abs(o.location.x) < spec.half_width + 2
+        and abs(o.location.y) < spec.half_depth + 2
     ]
     ground, cover, shell_cover, roads = bytearray(), bytearray(), bytearray(), bytearray()
-    width, depth = FIELD_X + 2, FIELD_Y + 2
+    profiles, profile_grid = {}, bytearray()
+    width, depth = spec.half_width + 2, spec.half_depth + 2
     nx, nz = width * 4 + 1, depth * 4 + 1
     for j in range(nz):
         for i in range(nx):
             x, z = -width + i * 0.5, -depth + j * 0.5
             top = level(land, x, z)
+            blocked_edge = False
+            if spec.drive_surface:
+                rail_top, blocked_edge = spec.drive_surface(x, -z)
+                top = max(top, rail_top)
             ground.append(min(255, max(0, round(top * 100) + 40)))
-            levels = [level(masonry, x, z)]
+            masonry_top = level(masonry, x, z)
+            if spec.drive_clearance and masonry_top > top + spec.drive_clearance:
+                # Inside a solid the ray exits through its underside. Under an
+                # overhang it sees the actual pavement or rubble below the roof.
+                ceiling = top + spec.drive_clearance
+                hit, normal, _, _ = masonry.ray_cast((x, -z, ceiling), (0, 0, -1))
+                if hit is None or normal.z >= 0:
+                    masonry_top = hit.z if hit is not None else top
+            levels = [masonry_top]
             if soft_cover is not None:
                 levels.append(level(soft_cover, x, z))
             if trunks is not None:
                 levels.append(level(trunks, x, z))
             obstacle = max(levels) - top
+            if blocked_edge:
+                obstacle = max(obstacle, 1.0)
+            if spec.is_water and spec.is_water(x, -z):
+                obstacle = max(obstacle, 1.8)
             if any((x - tx) ** 2 + (z - tz) ** 2 < 0.45 ** 2 for tx, tz in field_trees):
                 obstacle = max(1.8, obstacle)
             cover.append(min(255, round(obstacle * 20)) if obstacle > 0.30 else 0)
             hard_obstacle = level(hard_cover, x, z) - top
             shell_cover.append(min(255, round(hard_obstacle * 20)) if hard_obstacle > 0.30 else 0)
+            if spec.layered_cover:
+                profile = vertical_profile(x, z, top)
+                number = profiles.setdefault(profile, len(profiles))
+                profile_grid.extend(number.to_bytes(2, 'little'))
             dist = spec.road_distance(x, -z)
             road_val = 1.0 if spec.is_plaza(x, -z) else max(0.0, min(1.0, (3.2 - dist) * 1.4))
             roads.append(round(road_val * 255))
 
     x0, x1, y0, y1 = spec.plaza_bounds
     values = dict(
-        x=-width, z=-depth, nx=nx, nz=nz, step=0.5, halfWidth=FIELD_X, halfDepth=FIELD_Y,
+        x=-width, z=-depth, nx=nx, nz=nz, step=0.5, halfWidth=spec.half_width, halfDepth=spec.half_depth,
         buildings=[
             [round(o.location.x, 2), round(-o.location.y, 2), *o['plot'], round(-o.rotation_euler.z, 4), bool(o['ruined']), str(o.get('kind', 'house'))]
             for o in extra.objects if 'plot' in o
@@ -440,6 +486,19 @@ def driving_surface(path, extra, spec):
         cover=base64.b64encode(cover).decode(),
         shellCover=base64.b64encode(shell_cover).decode(),
     )
+    if spec.layered_cover:
+        values['coverProfiles'] = list(profiles)
+        values['profileGrid'] = base64.b64encode(profile_grid).decode()
+        values['solidBases'] = [[o.location.x,-o.location.y,*o['plot'],-o.rotation_euler.z]
+                                for o in extra.objects if o.get('solidBase')]
+    gates = [dict(id=o['gateId'], x=o.location.x+o['armLength']/2, z=-o.location.y,
+                  halfX=o['armLength']/2, halfZ=o['armDepth']/2)
+             for o in extra.objects if 'armLength' in o]
+    gates.extend(dict(id=o['gateId'],kind=o['woodKind'],x=o.location.x,z=-o.location.y,
+                      angle=-o.rotation_euler.z,halfX=o['width']/2,halfZ=o['depth']/2)
+                 for o in extra.objects if 'woodKind' in o)
+    if gates:
+        values['gates'] = gates
     if spec.spawns:
         values['spawns'] = {
             side: [[round(x, 2), round(-y, 2), round(math.radians(-yaw), 4), band]

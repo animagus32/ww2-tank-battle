@@ -1,21 +1,23 @@
-# WWII Tank Battle · Normandy Orchard
+# WWII Tank Battle · Normandy Orchard and Suzhou Creek
 
-Playable 3D WWII tank battle in the browser: 10 tanks across 4 nations (US/DE/SU/IT), 2 switchable Normandy battlefields, real-engine Web Audio synthesis, a 10-tank 3D exhibit, and a 54-second orchard encounter.
+Drive 17 armored vehicles across six maps in Orchard Defense or defend Suzhou Creek in an alternate 1937 Shanghai. Explore the 3D exhibit, race in the rally or watch a 54-second orchard encounter.
 
 **English** | [中文](README.zh-CN.md)
 
 [![Play Now](https://img.shields.io/badge/Play_Now-Live_Demo-2ea44f?style=for-the-badge)](https://animagus32.github.io/ww2-tank-battle/tank-battle.html) [![Offline HTML](https://img.shields.io/badge/Download-Offline_HTML-1f6feb?style=for-the-badge)](https://github.com/animagus32/ww2-tank-battle/releases/latest) [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
-[![WWII Tank Battle · Normandy Orchard](docs/media/tank-battle.gif)](https://animagus32.github.io/ww2-tank-battle/tank-battle.html)
+[![WWII Tank Battle · Normandy Orchard and Suzhou Creek](docs/media/tank-battle.gif)](https://animagus32.github.io/ww2-tank-battle/tank-battle.html)
 
-WWII Tank Battle · Normandy Orchard is a standalone repository in the [WWII Fleets & Tank Battle](https://github.com/animagus32/ww2-fleet-core) series. It shares the core runtime, i18n, and loader modules while running independently.
+WWII Tank Battle · Normandy Orchard and Suzhou Creek is a standalone repository in the [WWII Fleets & Tank Battle](https://github.com/animagus32/ww2-fleet-core) series. It shares the core runtime, i18n, and loader modules while running independently.
 
 ## Highlights
 
-- 10 playable WWII tanks across 4 nations (M4 Sherman, M24 Chaffee, M26 Pershing, Panzer IV, Tiger I, Tiger II, T-34-85, KV-1E, KV-2, M15/42) with 1v1–6v6 squad rosters and 2 switchable maps
+- 17 playable WWII armored vehicles across 6 nations (M4 Sherman, M24 Chaffee, M26 Pershing, Panzer IV, Tiger I, Tiger II, T-34-85, KV-1E, KV-2, M15/42, M8, Sd.Kfz. 222, Humber Mk IV, Panhard 178, Churchill Mk VII, M4A2 Sherman, T17E1 Staghound) with 1v1–6v6 squad rosters and 6 switchable maps
+- Tactical platoon command, wave elimination and town defense
 - Per-tank real-engine Web Audio synthesis (radial, V8, Maybach V12, Soviet V-2 diesel clatter), electric/hydraulic turret traverse motors, and caliber-scaled gun blast & recoil
 - Armor-angle penetration, slope ricochets, module hits (tracks/engine/turret), and ammo-rack detonation
 - Fast on-demand loading (~5 MB first load via Meshopt + EXT_texture_webp) plus standalone single-file offline HTML releases
+- Offline Mac app with both battles, rally, exhibit and film. Build it on macOS with `make tank-mac`.
 - Zero build step: vanilla HTML, CSS, ES Modules, WebGL 2, and procedural/Blender-rebuilt assets
 
 ## Play & explore online
@@ -23,8 +25,10 @@ WWII Tank Battle · Normandy Orchard is a standalone repository in the [WWII Fle
 | Page | Contents |
 | --- | --- |
 | [**Orchard Crossroads · Tank Encounter**](https://animagus32.github.io/ww2-tank-battle/bocage.html) | Eight tanks on two lanes in a 54-second film |
-| [**Orchard Defense · Tank Battle**](https://animagus32.github.io/ww2-tank-battle/tank-battle.html) | 10 WWII tanks across 4 nations, 1v1–6v6 battles on 2 maps |
-| [**Orchard Armor · Tank Exhibit**](https://animagus32.github.io/ww2-tank-battle/tank-exhibit.html) | Inspect the 10 tanks, turrets, tracks and firing demos |
+| [**Orchard Defense · Tank Battle**](https://animagus32.github.io/ww2-tank-battle/tank-battle.html) | 17 WWII armored vehicles across 6 nations, 1v1–6v6 battles on 6 maps |
+| [**Shanghai · Suzhou Creek Defense**](https://animagus32.github.io/ww2-tank-battle/shanghai.html) | Lead three tanks across three bridges in a four-point match. Also includes a four-stage campaign and classic five-wave defense. |
+| [**Orchard Armor · Tank Exhibit**](https://animagus32.github.io/ww2-tank-battle/tank-exhibit.html) | Inspect the 17 vehicles, turrets, tracks and firing demos |
+| [**Moulin Rally · Tank Racing**](https://animagus32.github.io/ww2-tank-battle/tank-race.html) | Race four tanks over three laps with nitro strips and arcade cannons |
 
 ## Running locally
 
@@ -41,10 +45,11 @@ This repository does not provide a large-model decision endpoint; the pages only
 
 ## Offline exhibits
 
-The offline exhibits pack the page, 3D models, textures, and audio into a standalone HTML file that opens straight from disk: `bocage.html`, `tank-battle.html`, `tank-exhibit.html`.
+The offline exhibits pack the page, 3D models, textures, and audio into a standalone HTML file that opens straight from disk: `bocage.html`, `tank-battle.html`, `tank-exhibit.html`, `tank-race.html`, `shanghai.html`.
 
 ```sh
 make bocage-exhibit
+make shanghai-exhibit
 ```
 
 Pre-built offline files are available on the [GitHub Releases](https://github.com/animagus32/ww2-tank-battle/releases/latest) page. Blender source projects are excluded from releases; rebuild commands live in [tools/blender/](tools/blender/).
@@ -68,13 +73,14 @@ The modelling notes record the archival basis, the reconstruction choices and th
 
 | Document | English | 中文 |
 | --- | --- | --- |
+| Shanghai · Suzhou Creek modeling notes | [English](tools/blender/shanghai/README.md) | [中文](tools/blender/shanghai/README.zh-CN.md) |
 | Normandy orchard · tank and scene modelling notes | [English](tools/blender/bocage/README.md) | [中文](tools/blender/bocage/README.zh-CN.md) |
 | Sketchfab tank reference models and licences | [English](参考模型/Sketchfab-坦克/README.md) | [中文](参考模型/Sketchfab-坦克/README.zh-CN.md) |
 
 
 ## Kernel snapshot
 
-This repository carries a snapshot of [ww2-fleet-core](https://github.com/animagus32/ww2-fleet-core): `963a9d3b18f3304048e56e1fd21dfba096a7931a`. The kernel files sit at **the same relative paths**, so module references and asset manifests need no rewriting.
+This repository carries a snapshot of [ww2-fleet-core](https://github.com/animagus32/ww2-fleet-core): `54110c75ebb0125f30b1cbba3ed37cf72306985a`. The kernel files sit at **the same relative paths**, so module references and asset manifests need no rewriting.
 
 - Snapshot manifest: [vendor/core-manifest.json](vendor/core-manifest.json) (per-file sha256)
 - Shared sea textures: `runtime/fleet/`; third-party runtime and licences: `runtime/vendor/`

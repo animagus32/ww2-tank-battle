@@ -1,0 +1,7 @@
+{
+  "name": "orchard-defense",
+  "productName": "果园防线",
+  "version": "1.0.0",
+  "private": true,
+  "main": "main.cjs"
+}

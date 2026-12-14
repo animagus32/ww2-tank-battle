@@ -34,7 +34,7 @@ test('engineState responds to load, diesel injector clatter, and engine class pi
         const full=engineState(type,1);
         assert.ok(full.firingHz>idle.firingHz,`${type} firingHz increases with load`);
         assert.ok(full.cutoff>idle.cutoff,`${type} cutoff increases with load`);
-        if(['t34','kv1','kv2'].includes(type)){
+        if(['t34','kv1','kv2','m4a2'].includes(type)){
             assert.ok(idle.clatter>0 && full.clatter>idle.clatter,`${type} diesel clatter`);
         }else{
             assert.equal(idle.clatter,0,`${type} petrol clatter`);

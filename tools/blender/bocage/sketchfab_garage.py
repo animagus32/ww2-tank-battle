@@ -9,9 +9,8 @@ import tempfile
 import bpy
 import numpy as np
 from mathutils import Vector
-from mathutils.bvhtree import BVHTree
 
-from pershing import build_pershing
+from build_allied_armour import build_tracked
 from sketchfab_mesh import compact_source, connected_parts, read_part, rebuild
 
 HERE = Path(__file__).resolve().parent
@@ -21,7 +20,6 @@ SOURCES = ROOT / '参考模型/Sketchfab-坦克'
 # Artist-space coordinates are Blender Z-up. Distances below register the exterior art to the game.
 # file, facing along Y, scale, hull center Y, turret ring Y, elevation hinge Y/Z, hull roof, turret roof
 MODELS = {
-    'sherman': ('m4-sherman', -1, .92, .10, .02, -.95, 2.19, 1.98, 2.80),
     'chaffee': ('m24-chaffee', -1, .93, .28, .13, -.80, 1.89, 1.63, 2.46),
     'panzer4': ('panzer-iv', -1, .96, .25, .43, -.46, 1.94, 1.67, 2.54),
     'tiger1': ('tiger-i', 1, .91, .18, .30, 1.54, 2.26, 1.87, 3.04),
@@ -41,7 +39,6 @@ REORIENT = {'t34': -2.300, 'kv1': 0.0}
 WHEEL_MIN = {'t34': .18, 'kv1': .40, 'm1542': 250.0, 'kv2': .09}
 # Track centerline sampled on the source exterior, in the longitudinal/vertical plane, bottom first.
 BELTS = {
-    'sherman': [(-2.80,.70),(-2.70,.42),(-2.04,.04),(1.92,.04),(2.74,.53),(2.83,.77),(2.68,.99),(2.45,1.07),(-2.44,1.07),(-2.70,.98)],
     'chaffee': [(-2.12,.72),(-2.02,.48),(-1.22,.035),(1.72,.035),(2.48,.50),(2.65,.72),(2.54,.99),(2.29,1.05),(1.25,1.12),(-1.81,1.11),(-2.03,1.00)],
     'panzer4': [(-2.40,.70),(-2.29,.42),(-1.57,.025),(2.01,.025),(2.77,.31),(2.96,.57),(2.86,.81),(2.61,.91),(1.80,.99),(-1.1,1.04),(-2.04,1.10),(-2.31,.96)],
     'tiger1': [(-2.64,.58),(-2.46,.30),(-1.9,.04),(2.26,.04),(3.13,.50),(3.32,.75),(3.17,1.06),(2.85,1.19),(2.0,1.04),(0,.99),(-1.91,1.01),(-2.39,.99),(-2.59,.78)],
@@ -209,56 +206,6 @@ def empty(name, parent=None, **props):
     return obj
 
 
-def painted(name, color, metallic=0):
-    m = bpy.data.materials.new(name)
-    m.diffuse_color = (*color, 1)
-    m.use_nodes = True
-    shader = m.node_tree.nodes.get('Principled BSDF')
-    shader.inputs['Base Color'].default_value = (*color, 1)
-    shader.inputs['Metallic'].default_value = metallic
-    shader.inputs['Roughness'].default_value = .77
-    return m
-
-
-def weather_paint(mesh, points, material):
-    # A continuous wash across the welded plates, darkening near the dusty running gear.
-    x,y,z=points.T
-    grain=.07*np.sin(5*x+8*y+3*z)*np.cos(7*z-2*x)
-    shade=.78+.19*np.clip(z/2.2,0,1)+grain
-    rgba=np.ones((len(points),4),dtype='f')
-    rgba[:,:3]=shade[:,None]*np.array(material.diffuse_color[:3])
-    layer=mesh.color_attributes.new('Paint', 'FLOAT_COLOR','POINT')
-    layer.data.foreach_set('color',rgba.ravel())
-    tree=material.node_tree
-    if not tree.nodes.get('Paint'):
-        color=tree.nodes.new('ShaderNodeVertexColor')
-        color.name='Paint';color.layer_name='Paint'
-        tree.links.new(color.outputs['Color'],tree.nodes.get('Principled BSDF').inputs['Base Color'])
-
-
-def sherman_stars(turret, shell, paint):
-    # Project the marking onto each curved cheek of the artist's cast turret.
-    tree = BVHTree.FromPolygons([v.co for v in shell.data.vertices], [p.vertices[:] for p in shell.data.polygons])
-    for side in (-1, 1):
-        verts = []
-        for i in range(11):
-            a = (i-1)*math.pi/5 + math.pi/2
-            radius = 0 if i == 0 else (.245 if i % 2 else .102)
-            x, z = -.12 + math.cos(a)*radius, 2.075 + math.sin(a)*radius
-            hit, _, _, _ = tree.ray_cast((x, side*3, z), (0, -side, 0))
-            if hit is None:
-                break
-            verts.append((x, hit.y+side*.009, z))
-        if len(verts) != 11:
-            continue
-        mesh = bpy.data.meshes.new('Painted star')
-        mesh.from_pydata(verts, [], [(0, i+1, (i+1)%10+1) for i in range(10)])
-        mesh.materials.append(paint)
-        star = bpy.data.objects.new('GEO-M4 turret marking', mesh)
-        bpy.context.collection.objects.link(star)
-        star.parent = turret
-
-
 def turn_source(part, ymid):
     """Rotate a source whose length runs along X onto the pipeline's Y axis, centering the hull."""
     points, faces, normals, uv = part
@@ -291,11 +238,6 @@ def build_vehicle(kind, spec, folder):
             part = read_part(o)
             batches[(label, mat)].append(part if ymid is None else turn_source(part, ymid))
 
-    if kind == 'sherman':
-        olive = painted('M4 olive drab', (.115,.135,.065), .25)
-        rubber = painted('M4 running gear', (.052,.057,.043), .30)
-        iron = painted('M4 graphite track', (.092,.087,.066), .65)
-        stowage = painted('M4 deck stowage', (.19,.15,.080))
     paths = np.asarray(BELTS[kind])
     def nearest_path(yz):
         edge = np.roll(paths, -1, axis=0) - paths
@@ -315,7 +257,6 @@ def build_vehicle(kind, spec, folder):
         components = []
         label = label.lower().split('_low')[0] if kind in ('tiger1','panzer4','kv1') else label.lower()
         gear = (kind=='tiger2' and label.endswith(('.003','.004')) or kind=='chaffee' and label=='tracks'
-                or kind=='sherman' and label.startswith(('wheel_road','wheel_sprocket'))
                 or kind=='tiger1' and label.startswith('tigerwheel') and 'shock' not in label
                 or kind=='panzer4' and (label.startswith(('wheel','roller')) or label in ('drivesprocket_001','rearidler'))
                 or kind=='t34' and label=='t_detalles'
@@ -344,10 +285,7 @@ def build_vehicle(kind, spec, folder):
         for idx,lo,hi,c,d in components:
             x,y,z = c
             part = 'hull'
-            if kind=='sherman':
-                if label.startswith('tower'):part='turret'
-                if label.startswith('gunshield'):part='slide'
-            elif kind=='panzer4':
+            if kind=='panzer4':
                 if mat.name.lower()=='turret':part='turret'
                 if label in ('barrel','muzzle','gun_002'):part='slide'
             elif kind=='tiger1':
@@ -377,7 +315,7 @@ def build_vehicle(kind, spec, folder):
                     part='turret'
                     # The M-10 barrel is the long, narrow turret part that carries the muzzle.
                     if (hi[1]-lo[1])>.30 and (hi[0]-lo[0])<.10:part='slide'
-            track = (kind=='sherman' and label.startswith('track_') or kind=='panzer4' and label=='track_001'
+            track = (kind=='panzer4' and label=='track_001'
                      or kind=='tiger1' and label=='tigertracks' or kind=='kv1' and label=='track'
                      or kind=='m1542' and label=='track' or kind=='kv2' and label=='tracks'
                      or kind=='t34' and abs(x)>.40 and hi[2]<.46
@@ -421,11 +359,7 @@ def build_vehicle(kind, spec, folder):
         xyz = np.column_stack((sign*(p[:,1]-center),-sign*p[:,0],p[:,2]-ground))*scale
         normals = np.stack((sign*norm[:,:,1],-sign*norm[:,:,0],norm[:,:,2]),axis=-1)
         for part,indices in items.items():
-            material=mat
-            if kind=='sherman':
-                material=iron if isinstance(part,tuple) and part[0]=='belt' else rubber if label.startswith('wheel_road') else olive
-                if label.startswith('extra_stowage'):material=stowage
-            groups[(part,material)].append((xyz,t,normals,uv,np.concatenate(indices)))
+            groups[(part,mat)].append((xyz,t,normals,uv,np.concatenate(indices)))
     barrel=np.concatenate(end)
     front=(sign*barrel[:,1]).max()
     lip=barrel[(sign*barrel[:,1])>front-.024]
@@ -434,7 +368,6 @@ def build_vehicle(kind, spec, folder):
     shift=-sign*lip_mid[0]*scale
     parents={'hull':(body,np.zeros(3)), 'turret':(turret,np.array([mount,0,0])), 'slide':(slide,np.array([mount,0,0]))}
     belts={}
-    turret_shell=None
     for (part,mat),pieces in groups.items():
         if part not in parents:
             if part[0]=='belt':
@@ -449,12 +382,9 @@ def build_vehicle(kind, spec, folder):
                 parents[part]=(axle,origin)
         parent,origin=parents[part]
         obj,verts=rebuild('GEO-'+stem+' '+parent.name+' '+mat.name,pieces,parent,origin+np.array([0,shift,0]),mat)
-        if kind=='sherman' and mat in (olive,stowage):
-            weather_paint(obj.data,verts+origin,mat)
-        if part=='turret' and kind=='sherman':turret_shell=obj
         if isinstance(part,tuple) and part[0]=='belt':
             # Move one shoe pitch along the actual loop; forward travel carries the ground run backwards.
-            pitch={'sherman':.142,'panzer4':.125,'chaffee':.144,'tiger1':.151,'tiger2':.142,'t34':.1106,'kv1':.1647,
+            pitch={'panzer4':.125,'chaffee':.144,'tiger1':.151,'tiger2':.142,'t34':.1106,'kv1':.1647,
                    'm1542':126.6,'kv2':.0303}[kind]*scale
             parent['shoePitch']=pitch
             lateral.append(float(np.median(np.abs(verts[:,1]))))
@@ -463,7 +393,6 @@ def build_vehicle(kind, spec, folder):
             obj.shape_key_add(name='Next shoe').data.foreach_set('co',nxt.astype('f').ravel())
     for part,belt in belts.items():
         belt['trackOffset']=sign*part[1]*float(np.mean(lateral))
-    if turret_shell:sherman_stars(turret,turret_shell,painted('M4 worn white marking',(.72,.72,.55)))
     for o in imported:bpy.data.objects.remove(o,do_unlink=True)
     assert len(belts)==2 and axles and end, stem
     spec.update(mount=round(mount,4),pivotX=round(sign*(hinge-ring)*scale,4),pivotZ=round((hinge_z-ground)*scale,4),
@@ -478,8 +407,9 @@ def export_vehicles(packer=None):
     catalog=json.loads(CATALOG.read_text())
     with tempfile.TemporaryDirectory(dir=HERE) as temp:
         folder=Path(temp)
-        rigs=[build_vehicle(kind,catalog[kind],folder) for kind in MODELS]
-        rigs.append(build_pershing(catalog['pershing']))
+        rigs=[build_tracked('sherman',catalog['sherman'],folder)]
+        rigs.extend(build_vehicle(kind,catalog[kind],folder) for kind in MODELS)
+        rigs.append(build_tracked('pershing',catalog['pershing'],folder))
         bpy.data.orphans_purge(do_recursive=True)
         raw=folder/'arcade-tanks.glb'
         bpy.ops.export_scene.gltf(filepath=str(raw),export_animations=False,export_extras=True,

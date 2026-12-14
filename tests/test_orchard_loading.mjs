@@ -105,30 +105,36 @@ test('the reported ratio only grows and ends at a full load', async () => {
     assert.ok(tracker.loader,'the tracker hands back the loader it created');
 });
 
-test('downloadGroup and parseGroup aggregate bytes and texture decode counts across tank files', async () => {
-    const reports=[];
-    const p1=new Uint8Array(24).buffer,p2=new Uint8Array(40).buffer;
+test('opening tanks decode individually as downloads finish, with aggregate progress', async () => {
+    const reports=[],decoded=[];
+    const fast=glbWithImages(2),slow=glbWithImages(4);
+    let finish;
+    const waiting=new Promise(resolve=>{finish=resolve;});
     const fetchImpl=async url=>{
-        const payload=url.includes('sherman')?p1:p2;
-        return fakeFetch(payload,16)(url);
+        if(url.endsWith('slow.glb'))await waiting;
+        return fakeFetch(url.endsWith('slow.glb')?slow:fast,16)();
     };
-    const tracker=makeLoadTracker({},info=>reports.push({...info}),{
-        fetchImpl,createLoader:fakeLoader(3)
+    let firstDecoded;
+    const started=new Promise(resolve=>{firstDecoded=resolve;});
+    const tracker=makeLoadTracker({},info=>reports.push(info),{
+        fetchImpl,createLoader:manager=>({parseAsync:async buffer=>{
+            const count=imageCount(buffer);
+            decoded.push(count);
+            for(let i=0;i<count;i++)manager.itemEnd();
+            if(count===2)firstDecoded();
+            return count;
+        }})
     });
-    const buffers=await tracker.downloadGroup('tanks',['tanks/sherman.glb','tanks/panzer4.glb']);
-    assert.equal(buffers.length,2);
-    assert.equal(buffers[0].byteLength,24);
-    assert.equal(buffers[1].byteLength,40);
-    assert.equal(tracker.tasks.tanks.loaded,64);
-    assert.equal(tracker.tasks.tanks.total,64);
-
-    const gltfs=await tracker.parseGroup('tanks',[glbWithImages(2),glbWithImages(4)]);
-    assert.equal(gltfs.length,2);
-    const decodes=reports.filter(r=>r.phase==='parse');
-    assert.equal(decodes[0].imageTotal,6);
-    assert.equal(decodes.at(-1).textures,6);
-    assert.equal(tracker.tasks.tanks.phase,'done');
-    for(let i=1;i<reports.length;i++)assert.ok(reports[i].ratio>=reports[i-1].ratio);
+    const loaded=tracker.loadGroup('tanks',['slow.glb','fast.glb']);
+    await started;
+    assert.deepEqual(decoded,[2]);
+    finish();
+    assert.deepEqual(await loaded,[4,2]);
+    const {total,loaded:bytes,textures,imageTotal,phase}=tracker.tasks.tanks;
+    assert.equal(bytes,fast.byteLength+slow.byteLength);
+    assert.equal(total,bytes);
+    assert.deepEqual([textures,imageTotal,phase],[6,6,'done']);
+    assert.ok(reports.every((r,i)=>!i||r.ratio>=reports[i-1].ratio));
 });
 
 test('the page talks about the file that is being worked on right now', () => {
@@ -181,7 +187,7 @@ test('the garage controls are live while the battlefield is still loading', () =
         assert.ok(!tag(id).includes('disabled'),`#${id} must be usable while loading`);
     }
     // The start button waits for the tank models, the driving tools wait for the same.
-    for(const id of ['action','mouse-look','camera','zoom']){
+    for(const id of ['action','mouse-look','camera']){
         assert.ok(tag(id).includes('disabled'),`#${id} waits for the models`);
     }
 });
@@ -197,7 +203,7 @@ test('the loading copy reads in English as well', () => {
 test('the garage lets the points goal be adjusted', () => {
     const html=fs.readFileSync(path.join(ROOT,'tank-battle.html'),'utf8');
     assert.ok(html.includes('id="score-target"'),'the garage carries a points goal input');
-    assert.ok(html.includes('id="score-goal">1000'),'the score panel starts at the default goal');
+    assert.ok(html.includes('id="score-goal">1500'),'the score panel starts at the default goal');
     const play=fs.readFileSync(path.join(ROOT,'lib/orchard-play.mjs'),'utf8');
     assert.ok(play.includes('normalizeScoreTarget'),'the page normalises the goal');
     assert.ok(play.includes('localStorage.setItem(scoreTargetKey'),'the choice is remembered');
@@ -214,7 +220,7 @@ test('the battle page uses immersive overlays for title, lobby, pause, and resul
     }
     const labels=[
         '进入战备 →','直接出战','战局设定','自定义编组','约 12 秒复活 · 积分先达目标获胜',
-        '单命制 · 全歼敌方坦克获胜','石砌街巷与中心广场 · 掩体密集','铁道货场与站台 · 视野开阔',
+        '单命制 · 全歼敌方坦克获胜','石砌街巷与中心广场 · 掩体密集','沿线树篱 · 可从货车间横穿',
         '难度 困难','调整阵营与编组','继续对战','再战一局','操作说明与模型署名','积分 150 比 120'
     ];
     for(const text of labels){
