@@ -13,6 +13,7 @@ WWII Tank Battle · Normandy Orchard and Suzhou Creek is a standalone repository
 ## Highlights
 
 - 17 playable WWII armored vehicles across 6 nations (M4 Sherman, M24 Chaffee, M26 Pershing, Panzer IV, Tiger I, Tiger II, T-34-85, KV-1E, KV-2, M15/42, M8, Sd.Kfz. 222, Humber Mk IV, Panhard 178, Churchill Mk VII, M4A2 Sherman, T17E1 Staghound) with 1v1–6v6 squad rosters and 6 switchable maps
+- Each match opens with a 20.48-second tour set to *Orchard Night Watch*. Click the scene or press **Space** or **Enter** to skip straight to the chase camera. The match clock starts after the preview. Press **C** for tactical command.
 - Tactical platoon command, wave elimination and town defense
 - Per-tank real-engine Web Audio synthesis (radial, V8, Maybach V12, Soviet V-2 diesel clatter), electric/hydraulic turret traverse motors, and caliber-scaled gun blast & recoil
 - Armor-angle penetration, slope ricochets, module hits (tracks/engine/turret), and ammo-rack detonation

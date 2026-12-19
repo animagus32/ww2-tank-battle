@@ -6,11 +6,117 @@ import {buildGrassGeometry, buildTreelineGeometry, lcg, scatterGrass, treelinePl
 import {coverHeight, fieldBounds, roadCover, terrainHeight} from '../lib/orchard-board.mjs';
 import {qualityKey, qualityPresets, renderRatio} from '../lib/orchard-quality.mjs';
 import {sampleTrackDust,trackSurface} from '../lib/orchard-track-dust.mjs';
-import {getMap} from '../lib/orchard-maps.mjs';
+import {mapPreview,previewStepLimit,tankApproach} from '../lib/orchard-map-preview.mjs';
+import {beginGame,createGame,stepGame} from '../lib/orchard-game.mjs';
+import {prepareNavigation} from '../lib/orchard-path.mjs';
+import {getMap,mapList,loadBoard} from '../lib/orchard-maps.mjs';
 import {buildingSites} from '../lib/orchard-skirmish-sites.mjs';
 import {landMotion} from '../lib/orchard-land-motion.mjs';
 import {batchStaticLand} from '../lib/orchard-land-batches.mjs';
 import {dressSkirmish} from '../lib/orchard-skirmish-detail.mjs';
+
+test('each skirmish shows three distinct low landmark views before approaching the player',async()=>{
+    for(const map of mapList){
+        const shot=mapPreview(map.id,false),board=await loadBoard(map);
+        assert.ok(shot,map.id);
+        const start=[...shot.flyby.eye],targets=new Set();
+        assert.equal(shot.duration,20.48);
+        for(let i=0;i<3*128;i++){
+            const seconds=i*.04;
+            assert.equal(shot.seek(seconds),seconds/shot.duration);
+            const {eye,target}=shot.flyby;
+            targets.add(target.join(','));
+            const [x,y,z]=eye;
+            assert.deepEqual(shot.center,{x:target[0],z:target[2]});
+            assert.ok(y>board.terrainHeight(x,z)+board.coverHeight(x,z)+1,map.id);
+            assert.ok(!board.solidAtHeight(x,z,y-board.terrainHeight(x,z),.37),map.id);
+            assert.ok(Math.abs(y-target[1])<.5*Math.hypot(x-target[0],z-target[2]),map.id);
+        }
+        assert.equal(targets.size,3,map.id);
+        shot.seek(15.36);
+        assert.equal(shot.flyby,null);
+        assert.equal(shot.center,null);
+        assert.equal(shot.arrival,0);
+        shot.seek(17.92);
+        assert.ok(Math.abs(shot.arrival-.5)<1e-10);
+        assert.equal(shot.seek(shot.duration+1),1);
+        assert.equal(shot.arrival,1);
+        assert.equal(shot.seek(-1),0);
+        assert.deepEqual(shot.flyby.eye,start);
+        assert.equal(shot.arrival,0);
+    }
+});
+
+test('each dissolve holds an outgoing frame even at the longest preview step',()=>{
+    const shot=mapPreview('station',false);
+    let captured=-1;
+    for(let t=0;t<shot.duration;t+=previewStepLimit){
+        shot.seek(t);
+        if(shot.capture)captured=shot.index;
+        if(shot.blend>0)assert.equal(captured,shot.index-1);
+    }
+    for(const cut of [5.12,10.24,15.36]){
+        shot.seek(cut);
+        assert.equal(shot.blend,1);
+        shot.seek(cut+.48);
+        assert.ok(Math.abs(shot.blend-.5)<1e-10);
+        shot.seek(cut+1);
+        assert.equal(shot.blend,0);
+    }
+    shot.seek(0);
+    assert.equal(shot.blend,0);
+    assert.equal(shot.capture,false);
+});
+
+test('reduced motion retains a static battlefield view for a shorter preview',()=>{
+    const still=mapPreview('station',true),moving=mapPreview('station',false);
+    assert.ok(still.duration<moving.duration);
+    moving.seek(2.56);
+    for(const t of [0,.5,1]){
+        assert.equal(still.seek(still.duration*t),t);
+        assert.deepEqual(still.flyby,moving.flyby);
+        assert.equal(still.blend,0);
+        assert.equal(still.capture,false);
+    }
+    assert.equal(mapPreview('missing',false),null);
+});
+
+test('warming routes during a tour preserves the ready state and first live ticks',async()=>{
+    await loadBoard(getMap('station'));
+    const play=game=>{
+        beginGame(game);
+        for(let i=0;i<5;i++)stepGame(game);
+        return game;
+    };
+    const game=createGame(77,undefined,'normal','station');
+    const ready=structuredClone(game);
+    const skipped=play(structuredClone(game));
+    assert.ok([...prepareNavigation(game)].length>0);
+    assert.deepEqual(game,ready);
+    assert.deepEqual(play(game),skipped);
+});
+
+test('arrival uses the unobstructed side and eases to the live chase position, aim and FOV',()=>{
+    const player={x:13,z:-24};
+    const board={terrainHeight:()=>1.5,solidAtHeight:(x,z)=>z<player.z-1};
+    const pitch=-.09,yaw=.21;
+    const aimDir={x:Math.cos(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:Math.sin(yaw)*Math.cos(pitch)};
+    const eye={x:player.x-4*Math.cos(yaw),y:5.2,z:player.z-4*Math.sin(yaw)};
+    const move=tankApproach(player,board,2.5,{eye,aimDir},49);
+    assert.ok(move(0).eye[2]>player.z);
+    for(let i=0;i<=100;i++){
+        const [x,,z]=move(i/100).eye;
+        assert.ok(!board.solidAtHeight(x,z));
+    }
+    const near=[...move(.999).eye];
+    const end=move(1);
+    for(const [i,k] of ['x','y','z'].entries()){
+        assert.ok(Math.abs(end.eye[i]-eye[k])<1e-9);
+        assert.ok(Math.abs(near[i]-eye[k])<.0001);
+        assert.ok(Math.abs((end.target[i]-end.eye[i])/120-aimDir[k])<1e-9);
+    }
+    assert.equal(end.fov,49);
+});
 
 test('mill sails keep their pivot through batching and return to the same pose after a seek',()=>{
     const root=new T.Group(),pivot=new T.Group();

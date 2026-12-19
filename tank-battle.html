@@ -47,6 +47,16 @@
 <div id="stage-flash" class="stage-flash" aria-hidden="true"></div>
 <div id="hit-popups" class="hit-popups" aria-hidden="true"></div>
 
+<canvas id="preview-blend" width="0" height="0" aria-hidden="true" hidden></canvas>
+<section id="map-preview" aria-labelledby="preview-name" hidden>
+    <div class="preview-caption">
+        <small><span>战场预览</span><i></i><span id="preview-mode"></span></small>
+        <h2 id="preview-name"></h2>
+    </div>
+    <button id="skip-preview" type="button" aria-keyshortcuts="Space Enter"><kbd>空格</kbd><span>跳过预览</span><i aria-hidden="true"></i></button>
+    <div class="preview-progress" aria-hidden="true"><i id="preview-fill"></i></div>
+</section>
+
 <header class="immersive-topbar">
 <nav class="topbar-nav" aria-label="场景导航"><a href="index.html" data-online>二战场景馆</a><i></i><a href="tank-race.html">坦克竞速 ↗</a><a href="tank-exhibit.html">坦克展览 ↗</a><a href="bocage.html">果园短片 ↗</a></nav>
 <div class="topbar-utils">
@@ -186,7 +196,7 @@
 </section>
 <div class="camera-tools">
 <button type="button" id="command-toggle" aria-pressed="false" aria-keyshortcuts="C"><kbd>C</kbd> <span>战术指挥</span></button>
-<button type="button" id="mouse-look" disabled title="移动鼠标转炮塔，L 或 Esc 释放">鼠标环视</button>
+<button type="button" id="mouse-look" disabled aria-pressed="false" title="点击准星提示或按 L 开启鼠标环视，移动鼠标转动炮塔">鼠标环视</button>
 <button type="button" id="camera" disabled aria-keyshortcuts="V" title="切换镜头 (V)"><kbd>V</kbd> <span id="lens-label">跟车</span> → <span id="next-lens">炮塔</span></button>
 <button type="button" id="scope-power" hidden title="切换瞄准镜倍率"><kbd>滚轮</kbd> <span id="scope-value">2×</span></button>
 <button type="button" id="hotkeys-toggle" aria-keyshortcuts="H" title="显示快捷键 (H)"><kbd>H</kbd> <span>快捷键</span></button>
@@ -213,7 +223,7 @@
 
 <div class="aim-cursor" aria-hidden="true"></div>
 <div id="scope-impact" aria-hidden="true" hidden></div>
-<div class="reticle"><span id="dispersion-ring" class="dispersion-ring" aria-hidden="true"></span><i aria-hidden="true"></i><span class="drop-ticks" aria-hidden="true"><b data-range="100"></b><b data-range="200"></b></span><span id="aim-range" aria-hidden="true"></span><span id="cycle-readout" role="timer" aria-live="off" hidden><b id="cycle-text"></b><span class="cycle-line"><span id="cycle-fill"></span></span></span></div>
+<div class="reticle"><span id="dispersion-ring" class="dispersion-ring" aria-hidden="true"></span><i aria-hidden="true"></i><span class="drop-ticks" aria-hidden="true"><b data-range="100"></b><b data-range="200"></b></span><span id="aim-range" aria-hidden="true"></span><span id="cycle-readout" role="timer" aria-live="off" hidden><b id="cycle-text"></b><span class="cycle-line"><span id="cycle-fill"></span></span></span><button type="button" id="reticle-look" class="reticle-look" hidden><kbd>L</kbd><span>开启鼠标环视</span></button></div>
 <span id="impact-note" role="status" hidden></span>
 <div id="contact" aria-hidden="true"></div>
 <div id="feedback" role="status">正在装载诺曼底小镇…</div>
