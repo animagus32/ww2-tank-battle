@@ -22,7 +22,8 @@ from drive_landscape import surface_tree
 from mapspec import MapSpec
 
 # Both scene builders have modules named town and landscape. Read only Yanxi's lot list.
-LOTS = runpy.run_path(str(HERE / 'town.py'))['LOTS']
+town = runpy.run_path(str(HERE / 'town.py'))
+LOTS, BUILDING_IDS = town['LOTS'], town['BUILDING_IDS']
 sys.path.insert(0, str(HERE))
 from crossings import MIDDLE_LANE, bridge_deck
 
@@ -78,6 +79,14 @@ def scene_grids():
     solids+=pines
     parts={'faces':[],'bounds':[]}
     hard=surface_tree(solids,parts=parts)
+    # surface_tree appends the evaluated faces of each solid in order.
+    deps=bpy.context.evaluated_depsgraph_get()
+    owners=[]
+    for obj in solids:
+        owner=BUILDING_IDS.get(obj.name.removeprefix('GEO-'))
+        owners.extend([owner]*len(obj.evaluated_get(deps).data.polygons))
+    assert len(owners)==len(parts['faces'])
+    parts['owners']=owners
     trees=[[round(o.matrix_world.translation.x,2),round(-o.matrix_world.translation.y,2)] for o in pines]
     # Each courtyard tree begins with a stone planter. Its first four corners
     # locate the trunk even though these individually editable meshes use world coordinates.
@@ -96,23 +105,38 @@ def solid_bands(tree,parts,x,y,floor):
     """As in the orchard bake, pair crossings per mesh piece before merging overlapping solids."""
     cursor=48.0
     crossings={}
+    plots={}
     while cursor>floor+.016:
         p,_,face,_=tree.ray_cast((x,y,cursor),(0,0,-1))
         if p is None or p.z<floor+.015:
             break
         part=parts['faces'][face]
+        if parts['owners'][face] is not None:plots[part]=parts['owners'][face]
         crossings.setdefault(part,[]).append(max(0,round((p.z-floor)*10)))
         cursor=p.z-.003
     intervals=[]
+    owners=[]
     for part,heights in crossings.items():
         bottom,closed=parts['bounds'][part]
         if closed and len(heights)%2:
             heights.append(max(0,min(heights[-1],round((bottom-floor)*10))))
         # Some architectural surfaces (notably vaulted spandrels) have open end caps.
         # Both horizontal crossings still delimit a filled interval at this sample.
+        first=len(intervals)
         intervals.extend(zip(heights[1::2],heights[::2]))
         if len(heights)%2:
             intervals.append((heights[-1],heights[-1]))
+        owners.extend([plots.get(part)]*(len(intervals)-first))
+    # Overlapping eaves have a different profile after either or both lots fall.
+    cleared={}
+    ids=sorted(set(plots.values()))
+    for mask in range(1,1<<len(ids)):
+        down=tuple(plot for i,plot in enumerate(ids) if mask&(1<<i))
+        cleared[down]=merge_bands(band for band,owner in zip(intervals,owners) if owner not in down)
+    return merge_bands(intervals),cleared
+
+
+def merge_bands(intervals):
     merged=[]
     for lo,hi in sorted(intervals):
         if merged and lo<=merged[-1]+1:
@@ -150,6 +174,11 @@ def bake(spec,path):
     roads,water,cover,shell=[np.zeros(shape,dtype='u1') for _ in range(4)]
     profile_grid=np.zeros(shape,dtype='<u2')
     profiles={}
+    clearings=[[] for _ in range(len(LOTS)+1)]
+    shared={}
+    def clearance(bands,deep):
+        body=max((hi for lo,hi in zip(bands[::2],bands[1::2]) if lo<=27),default=0)
+        return min(255,max(36 if deep else 0,2*body))
     for j in range(nz):
         y=hz+2-j*STEP
         for i in range(nx):
@@ -170,16 +199,22 @@ def bake(spec,path):
             deep=surface-level>.28
             water[j,i]=wet
             roads[j,i]=255 if math.isfinite(road) else 0
-            bands=solid_bands(hard,parts,px,py,level)
+            bands,cleared=solid_bands(hard,parts,px,py,level)
             profile_grid[j,i]=profiles.setdefault(bands,len(profiles))
             shell[j,i]=min(255,2*bands[-1]) if bands else 0
-            body=max((hi for lo,hi in zip(bands[::2],bands[1::2]) if lo<=27),default=0)
-            cover[j,i]=min(255,max(36 if deep else 0,2*body))
+            cover[j,i]=clearance(bands,deep)
+            for down,static in cleared.items():
+                cells=clearings[down[0]] if len(down)==1 else shared.setdefault(down,[])
+                cells.extend((j*nx+i,clearance(static,deep),profiles.setdefault(static,len(profiles))))
     # Rocky escarpments around the playable valley and the edge of a raised deck
     # retain a barrier at the drop, while the road centre remains a continuous surface.
     gz,gx=np.gradient(ground.astype(float)/100,STEP)
     steep=(np.hypot(gx,gz)>.79)&(roads==0)
     cover[steep]=np.maximum(cover[steep],30)
+    for cells in [*clearings,*shared.values()]:
+        assert cells
+        for i in range(0,len(cells),3):
+            if steep.flat[cells[i]]:cells[i+1]=max(cells[i+1],30)
     def pack(arr):return base64.b64encode(arr.tobytes()).decode()
     buildings=[[x,-y,w,d,round(-math.radians(yaw),5),False,'house'] for _,x,y,w,d,yaw,*_ in LOTS]
     buildings.append([64,-30,21.4,15.7,round(math.radians(10),5),False,'tower'])
@@ -188,7 +223,8 @@ def bake(spec,path):
               groundBytes=2,groundBias=GROUND_BIAS,ground=pack(ground),roads=pack(roads),
               water=pack(water),cover=pack(cover),shellCover=pack(shell),
               profileGrid=pack(profile_grid),coverProfiles=list(profiles),
-              plaza=[x0,-y1,x1,-y0],buildings=buildings,trees=trees,
+              plaza=[x0,-y1,x1,-y0],buildings=buildings,buildingClearings=clearings,trees=trees,
+              sharedClearings=sorted(shared.items(),key=lambda pair:len(pair[0])),
               driveRoute=[[WEST[0][0],-WEST[0][1]]]+[[x,-y] for x,y in MIDDLE_LANE],
               landmarks=[[name,x,-y] for name,x,y in spec.landmarks],
               patrol=[[x,-y] for x,y in spec.patrol],

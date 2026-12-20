@@ -47,11 +47,12 @@ test('only spotted enemies can receive an attack order and lost contacts keep th
 });
 test('each map supports finite waves with a paused and restorable interval, ending on the final clear',()=>{
     for(const map of ['town','station','quayside','windmill','airfield','yanxi']){
-        for(const [mode,total] of [['defense',4],['elimination',3]]){
+        for(const [mode,total] of [['defense',6],['elimination',5]]){
             const s=mission(mode,map);
             for(let wave=1;wave<=total;wave++){
                 assert.equal(s.mission.wave,wave);assert.ok(s.enemies.length>0&&s.enemies.length<=6);
-                assert.ok(s.enemies.every(v=>s.roster.enemy.includes(v.type)));
+                const deployed=[...s.enemies,...s.respawns].map(v=>v.type);
+                assert.deepEqual(deployed,s.mission.lineups[wave-1]);
                 do{
                     s.enemies=[];stepGame(s,{commander:true});
                     assert.ok(s.enemies.length<=s.roster.enemy.length);

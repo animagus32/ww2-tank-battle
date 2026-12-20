@@ -5,7 +5,7 @@ VENV_PYTHON := $(VENV)/bin/python
 PORT ?= 8023
 
 .DEFAULT_GOAL := help
-.PHONY: help setup run test test-py test-js check bocage-exhibit shanghai-exhibit
+.PHONY: help setup run test test-py test-js check bocage-exhibit
 
 help: ## 显示命令
 	@awk 'BEGIN{FS=":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -32,9 +32,7 @@ check: test ## 运行测试并检查 Git diff 空白符
 
 bocage-exhibit: ## 导出诺曼底坦克沙盘与对战
 	$(PYTHON) tools/export_bocage.py
-shanghai-exhibit: ## 导出淞沪会战 · 苏州河防线
-	$(PYTHON) tools/export_shanghai.py
 
-exhibits: bocage-exhibit shanghai-exhibit ## 重新导出全部离线页面
+exhibits: bocage-exhibit ## 重新导出全部离线页面
 
 include tools/macos/targets.mk

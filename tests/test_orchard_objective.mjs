@@ -157,6 +157,29 @@ test('free allied crews enter and score during an enemy respawn, with or without
     }
 });
 
+test('capture scoring runs at a fixed rate regardless of scoreTarget and rewards player leadership',()=>{
+    for(const target of [1500,3000,6000]){
+        const s=createGame(147,'sherman','hard','town','respawn',target);
+        s.objective.owner='friendly';
+        s.objective.progress=1;
+        const [x,z]=s.objective.zone;
+        Object.assign(s.player,{x,z});
+        s.enemies.forEach(e=>{e.x=90;e.z=-60;});
+        updateObjective(s,1);
+        assert.equal(s.score,objectiveSpec.playerCaptureScore);
+    }
+    const aiOnly=createGame(147,'sherman','hard','town','respawn');
+    const [x,z]=aiOnly.objective.zone;
+    Object.assign(aiOnly.player,{x:-90,z:60});
+    Object.assign(aiOnly.allies[0],{x,z});
+    aiOnly.enemies.forEach(e=>{e.x=90;e.z=-60;});
+    updateObjective(aiOnly,1);
+    assert.ok(Math.abs(aiOnly.objective.progress-objectiveSpec.rate)<1e-9);
+    aiOnly.objective.owner='friendly';aiOnly.objective.progress=1;
+    updateObjective(aiOnly,1);
+    assert.equal(aiOnly.score,objectiveSpec.captureScore);
+});
+
 test('a player order releases the capture role to the other crew on the same tick',()=>{
     for(const kind of ['move','attack','hold']){
         const s=createGame(41,rosterPresets.britishArmour,'veteran','town','respawn');

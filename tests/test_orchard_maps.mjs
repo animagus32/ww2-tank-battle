@@ -298,10 +298,10 @@ test('a Tiger II drives the church bend, market turn and quay with the baked rub
     }
 });
 
-test('first visit selects veteran and compact, similarly priced teams on each map',()=>{
+test('first visit selects veteran and diverse, similarly priced teams on each map',()=>{
     const expected={
-        town:[3,'panzer4'],station:[3,'t34'],quayside:[4,'sherman'],
-        windmill:[2,'panhard178'],airfield:[4,'sherman'],yanxi:[3,'sherman']
+        town:[5,'panzer4'],station:[5,'t34'],quayside:[6,'sherman'],
+        windmill:[4,'panhard178'],airfield:[6,'sherman'],yanxi:[4,'sherman']
     };
     for(const [id,[size,lead]] of Object.entries(expected)){
         const game=createGame(12,undefined,undefined,id);
@@ -309,11 +309,11 @@ test('first visit selects veteran and compact, similarly priced teams on each ma
         assert.equal(game.player.type,lead,id);
         assert.deepEqual([game.allies.length+1,game.enemies.length],[size,size],id);
         const {friendly,enemy}=game.roster;
-        assert.ok(Math.abs(rosterCost(friendly)-rosterCost(enemy))<=7,id);
+        assert.ok(Math.abs(rosterCost(friendly)-rosterCost(enemy))<=5,id);
     }
     const custom=createGame(12,defaultRoster,'easy','quayside');
     assert.equal(custom.difficulty,'easy');
-    assert.equal(custom.allies.length,2);
+    assert.equal(custom.allies.length,4);
 });
 
 test('the plaza, loading arches and dye works each open onto two visible, hittable streets',()=>{

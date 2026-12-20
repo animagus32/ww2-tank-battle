@@ -113,7 +113,8 @@
     "drive": {
       "forwardKmh": 32,
       "reverseKmh": 12,
-      "timeTo90": 7
+      "timeTo90": 6.4,
+      "brakeTime": 2.8
     },
     "weapon": {
       "interval": 3.4,
@@ -194,7 +195,8 @@
     "drive": {
       "forwardKmh": 30,
       "reverseKmh": 11,
-      "timeTo90": 7.5
+      "timeTo90": 6.7,
+      "brakeTime": 3
     },
     "weapon": {
       "interval": 3.6,
@@ -234,7 +236,8 @@
     "drive": {
       "forwardKmh": 26,
       "reverseKmh": 9,
-      "timeTo90": 8.5
+      "timeTo90": 7.3,
+      "brakeTime": 3.4
     },
     "weapon": {
       "interval": 4.2,
@@ -314,7 +317,8 @@
     "drive": {
       "forwardKmh": 27,
       "reverseKmh": 9,
-      "timeTo90": 7.8
+      "timeTo90": 6.9,
+      "brakeTime": 3.12
     },
     "weapon": {
       "interval": 2.9,
@@ -394,7 +398,8 @@
     "drive": {
       "forwardKmh": 23,
       "reverseKmh": 8,
-      "timeTo90": 9
+      "timeTo90": 7.6,
+      "brakeTime": 3.6
     },
     "weapon": {
       "interval": 6,
@@ -608,7 +613,8 @@
     "drive": {
       "forwardKmh": 24,
       "reverseKmh": 9,
-      "timeTo90": 6.4
+      "timeTo90": 5.7,
+      "brakeTime": 2.56
     },
     "weapon": {
       "interval": 2.6,

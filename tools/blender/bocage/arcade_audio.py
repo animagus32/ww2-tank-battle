@@ -1,4 +1,5 @@
-"""Original music and foley for the playable orchard. Run with NumPy and ffmpeg."""
+"""Build the tank battle foley and music. See README for sample and tool requirements."""
+import argparse
 from pathlib import Path
 import subprocess
 import tempfile
@@ -215,68 +216,30 @@ def foley():
     encode(ART/'orchard-foley.flac',np.concatenate([*engines,*shots]),['-c:a','flac'])
 
 
-def score():
-    # Sixteen bars in 4/4. Notes and reverberation are folded across the loop seam.
-    beat=.64
-    bar=4*beat
-    size=round(16*bar*RATE)
-    mix=np.zeros((size,2))
-    rng=np.random.default_rng(713)
-    def place(signal,when,volume,pan):
-        start=round(when*RATE)%size
-        stereo=signal[:,None]*volume*np.array([np.cos((1+pan)*np.pi/4),np.sin((1+pan)*np.pi/4)])
-        n=min(len(signal),size-start)
-        mix[start:start+n]+=stereo[:n]
-        if n<len(signal): mix[:len(signal)-n]+=stereo[n:]
-    def note(midi,start,length,voice,level,pan):
-        sustain=length*beat
-        attack,release={'bass':(.037,.24),'viola':(.23,.59),'horn':(.17,.65),'pluck':(.008,.28)}[voice]
-        t=np.arange(round((sustain+release)*RATE))/RATE
-        hz=440*2**((midi-69)/12)
-        p=TAU*hz*t
-        env=(1-np.exp(-t/attack))*np.clip(1-(t-sustain)/release,0,1)**2
-        if voice=='bass':
-            tone=np.sin(p)+.46*np.sin(2*p)+.19*np.sin(3*p+.2)
-        elif voice=='pluck':
-            tone=(np.sin(p)+.64*np.sin(2*p)+.22*np.sin(4*p))*np.exp(-4.5*t)
-        elif voice=='horn':
-            p+=.0015*hz*np.sin(TAU*4.7*t)*np.minimum(1,t*2)
-            tone=np.sin(p)+.49*np.sin(2*p)+.27*np.sin(3*p)+.12*np.sin(4*p)
-        else:
-            tone=np.zeros(len(t))
-            for drift in (.9983,1.0016):
-                q=p*drift+.0016*hz*np.sin(TAU*(4.9+drift*.3)*t)
-                tone+=sum(np.sin(k*q+.1*k)*(.5/k**1.35) for k in range(1,7))
-        dry=tone*env
-        place(dry,start*beat,level,pan)
-        for delay,amp in ((.091,.13),(.183,.10),(.32,.07)):
-            place(dry,start*beat+delay,level*amp,-pan)
-    chords=[(38,53,57),(38,52,57),(34,50,53),(36,52,55),
-            (38,53,57),(41,53,57),(36,52,55),(33,52,55),
-            (38,53,57),(34,50,53),(41,53,57),(36,52,55),
-            (34,50,53),(36,52,55),(33,49,52),(38,52,57)]
-    # A three-note call returns an octave lower before the final unresolved chord.
-    calls={1:[(0,69,1.4),(1.75,67,.7),(2.75,65,1.7)],4:[(.5,64,1.2),(2,65,2.4)],
-           7:[(0,64,2.3)],9:[(0,72,1.3),(1.75,69,.85),(3,65,2.5)],
-           12:[(.5,62,1.15),(2,64,1.65)],14:[(0,61,1.8),(2.5,57,2.3)]}
-    for i,(root,third,fifth) in enumerate(chords):
-        start=i*4
-        note(root,start,3.55,'bass',.24,-.08)
-        note(third,start+.10,3.50,'viola',.110,-.47)
-        note(fifth,start+.28,3.34,'viola',.094,.45)
-        for off,pitch in ((.50,root+12),(1.52,fifth),(2.50,root+12),(3.25,third)):
-            note(pitch,start+off,.55,'pluck',.128 if off==.50 else .089,.24)
-        for off,pitch,length in calls.get(i,[]):
-            note(pitch,start+off,length,'horn',.161,-.16)
-        for off in ([0,2.76,3.51] if i%4==3 else [0,2.5]):
-            t=np.arange(round(.54*RATE))/RATE
-            body=np.sin(TAU*(56*t+.72*(1-np.exp(-t*19))))*np.exp(-t*9)
-            noise=rng.normal(0,.27,len(t))*np.exp(-t*52)
-            place((body+noise)*np.minimum(1,t*135),(start+off)*beat,.17 if off==0 else .084,.14)
-    encode(ART/'orchard-watch.mp3',np.tanh(mix*1.38),['-c:a','libmp3lame','-b:a','144k',
-           '-metadata','title=果园守夜','-metadata','album=果园防线'])
+def score(samples=None):
+    from orchard_score import REVISION, render
+
+    if samples is None:
+        samples = Path.home()/'.cache'/'ww2-fleet'/'vsco-2-ce'/REVISION
+    track = render(samples, RATE)
+    # Replace the file atomically. Other builds can share its old inode.
+    with tempfile.TemporaryDirectory(dir=ART) as tmp:
+        output = Path(tmp)/'orchard-watch.mp3'
+        encode(output, track, ['-c:a', 'libmp3lame', '-b:a', '160k',
+                               '-metadata', 'title=破晓前线',
+                               '-metadata', 'album=钢铁对决',
+                               '-metadata', 'comment=Front at Dawn. Instruments from VSCO 2 CE (CC0).'])
+        output.replace(ART/output.name)
 
 
-if __name__=='__main__':
-    foley()
-    score()
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--music-only', action='store_true', help='leave the foley bank untouched')
+    group.add_argument('--foley-only', action='store_true', help='skip the score and its sample downloads')
+    parser.add_argument('--samples', type=Path, help='VSCO 2 CE sample cache or local checkout')
+    args = parser.parse_args()
+    if not args.music_only:
+        foley()
+    if not args.foley_only:
+        score(args.samples)

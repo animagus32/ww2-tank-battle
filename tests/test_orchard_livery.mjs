@@ -12,13 +12,11 @@ function uniforms(material) {
     return shader.uniforms;
 }
 
-test('every motor pool and Shanghai model has paintable surfaces in its actual GLB',async()=>{
+test('every motor pool model has paintable surfaces in its actual GLB',async()=>{
     assert.deepEqual(new Set(garageRows),new Set(Object.values(vehicles).map(v=>v.faction)));
-    for(const type of [...Object.keys(vehicles),'light','scout']){
-        const path=vehicles[type]?'bocage/tanks/':'shanghai/';
-        const bytes=await readFile(new URL('../runtime/'+path+type+'.glb',import.meta.url));
+    for(const [type,{faction}] of Object.entries(vehicles)){
+        const bytes=await readFile(new URL('../runtime/bocage/tanks/'+type+'.glb',import.meta.url));
         const glb=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
-        const faction=vehicles[type]?.faction??'jp';
         const materials=glb.materials.map(({name})=>new MeshStandardMaterial({name}));
         const painted=materials.map(m=>paintedMaterial(m,type,faction));
         assert.ok(painted.some((m,i)=>m!==materials[i]),type);

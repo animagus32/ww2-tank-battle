@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-
+import '../lib/orchard-i18n.mjs';
 import {english} from '../lib/i18n/translate.mjs';
 import {LOAD_WEIGHTS,estimateBytes,imageCount,loadFocus,loadRatio,makeLoadTracker,taskRatio} from '../lib/orchard-loading.mjs';
 
@@ -203,7 +203,7 @@ test('the loading copy reads in English as well', () => {
 test('the garage lets the points goal be adjusted', () => {
     const html=fs.readFileSync(path.join(ROOT,'tank-battle.html'),'utf8');
     assert.ok(html.includes('id="score-target"'),'the garage carries a points goal input');
-    assert.ok(html.includes('id="score-goal">1500'),'the score panel starts at the default goal');
+    assert.ok(html.includes('id="score-goal">3000'),'the score panel starts at the default goal');
     const play=fs.readFileSync(path.join(ROOT,'lib/orchard-play.mjs'),'utf8');
     assert.ok(play.includes('normalizeScoreTarget'),'the page normalises the goal');
     assert.ok(play.includes('localStorage.setItem(scoreTargetKey'),'the choice is remembered');
@@ -214,14 +214,19 @@ test('the battle page uses immersive overlays for title, lobby, pause, and resul
     const html=fs.readFileSync(path.join(ROOT,'tank-battle.html'),'utf8');
     for(const id of [
         'title-overlay','lobby-overlay','pause-overlay','result-overlay','field-manual',
-        'enter-lobby','quick-start','faction-cards','mode-cards','map-cards','difficulty-pills'
+        'enter-lobby','quick-start','faction-cards','mode-cards','map-cards','difficulty-pills',
+        'map-defaults','roster-defaults','mission-revive','mission-revive-default'
     ]){
         assert.ok(html.includes(`id="${id}"`),`the immersive battle page carries #${id}`);
     }
     const labels=[
         '进入战备 →','直接出战','战局设定','自定义编组','约 12 秒复活 · 积分先达目标获胜',
         '单命制 · 全歼敌方坦克获胜','石砌街巷与中心广场 · 掩体密集','沿线树篱 · 可从货车间横穿',
-        '难度 困难','调整阵营与编组','继续对战','再战一局','操作说明与模型署名','积分 150 比 120'
+        '难度 困难','调整阵营与编组','继续对战','再战一局','操作说明与模型署名','积分 150 比 120',
+        '恢复地图默认','钢铁对决 · 三维坦克对战','钢铁对决',
+        '盟军 vs 轴心','轴心 vs 盟军','德 / 意 · 5 型战车','默认 {size}','{n} 辆',
+        '获得血包 · 装甲 +{n}','全队整备 · 装甲合计 +{n}','助攻 +{n}','友车击毁 · 助攻 +{n}',
+        '本波可复活 1 辆','复活','已复活','默认复活','改选','倒计时结束自动复活','分波模式默认复活车辆'
     ];
     for(const text of labels){
         const translated=english(text);

@@ -2,7 +2,9 @@
 import base64
 import json
 from pathlib import Path
+import shutil
 import struct
+import subprocess
 import unittest
 
 
@@ -195,6 +197,22 @@ class OrchardSequenceTest(unittest.TestCase):
         self.assertEqual(channels, 1)
         self.assertEqual(bits_per_sample, 16)
         self.assertEqual(total_samples, 12 * 2 * 32000)
+
+
+    @unittest.skipUnless(shutil.which('ffmpeg'), 'decoding the score requires FFmpeg')
+    def test_skirmish_score_loops_on_the_downbeat_without_silent_padding(self):
+        path = Path(__file__).resolve().parents[1] / 'runtime/bocage/orchard-watch.mp3'
+        pcm = subprocess.check_output([
+            'ffmpeg', '-nostdin', '-v', 'error', '-i', str(path), '-f', 's16le', '-',
+        ])
+        # Count decoded stereo frames, excluding the MP3 encoder delay.
+        rate = 32000
+        self.assertEqual(len(pcm), 32 * 4 * round(.64 * rate) * 4)
+        for edge in (pcm[:1280], pcm[-1280:]):
+            for channel in zip(*struct.iter_unpack('<hh', edge)):
+                self.assertGreater(max(map(abs, channel)), 100)
+        for first, last in zip(struct.unpack('<hh', pcm[:4]), struct.unpack('<hh', pcm[-4:])):
+            self.assertLess(abs(first - last), 2048)
 
 
 class StationMapTest(unittest.TestCase):

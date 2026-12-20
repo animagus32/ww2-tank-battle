@@ -61,22 +61,30 @@ test('retired support commands and pending rounds have no effect on the match',(
     assert.deepEqual(s.bricks,control.bricks);
 });
 
-test('the field repair clears the damage and patches one armour plate',()=>{
+test('skirmish repairs only clear faults and cannot spend cooldown on missing armor alone',()=>{
     const {s}=duel();
     const p=s.player;
-    p.trackTimer=30;p.engineTimer=30;p.turretTimer=30;p.hp=p.maxHp-1;
+    p.hp=p.maxHp-1;
+    assert.equal(skillReady(s,'repair'),false);
+    assert.equal(castSkill(s,'repair'),false);
+    stepGame(s,{skill:'repair'});
+    assert.equal(s.skills.repair.readyAt,0);
+    p.trackTimer=30;p.engineTimer=30;p.turretTimer=30;
+    assert.equal(skillReady(s,'repair'),true);
     assert.equal(castSkill(s,'repair'),true);
+    assert.equal(skillCooldownLeft(s,'repair'),30);
     const events=run(s,60*5);
     assert.equal(p.trackTimer,0);
     assert.equal(p.engineTimer,0);
     assert.equal(p.turretTimer,0);
-    assert.equal(p.hp,p.maxHp);
-    assert.ok(events.some(e=>e.kind==='repair-done'));
+    assert.equal(p.hp,p.maxHp-1);
+    assert.equal(events.find(e=>e.kind==='repair-done').heal,0);
 });
 
 test('the skills leave the number sequence of the match alone',()=>{
     const {s}=duel();
     const seed=s.seed;
+    s.player.engineTimer=6;
     castSkill(s,'smoke');
     castSkill(s,'repair');
     assert.equal(s.seed,seed,'the main random stream is untouched');

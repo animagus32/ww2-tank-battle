@@ -36,7 +36,7 @@ test('a solo driver can pause on the bridge and steer through both gates to the 
     assert.ok(p.x>=26&&p.x<=44&&p.z>=-15&&p.z<=-1);
     assert.equal(game.enemies.length+game.respawns.length+game.score,0);
     const match=createGame(1,undefined,'normal','yanxi');
-    assert.equal(match.enemies.length,3);
+    assert.equal(match.enemies.length,4);
     assert.equal(match.rules.respawn,true);
 });
 

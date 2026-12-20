@@ -34,6 +34,25 @@ test('every vehicle accelerates, coasts, brakes before reversing and reloads at 
     assert.equal(new Set(Object.values(vehicles).map(v=>blastScale(v.caliber))).size,5);
 });
 
+test('heavy vehicles start faster in either gear without shortening stops or outpacing mediums',()=>{
+    const previous={pershing:7,tiger1:7.5,tiger2:8.5,kv1:7.8,kv2:9,churchill7:6.4};
+    const dt=1/60;
+    for(const [type,timeTo90] of Object.entries(previous)){
+        const {drive}=vehicles[type];
+        const original={forwardKmh:drive.forwardKmh,reverseKmh:drive.reverseKmh,timeTo90};
+        for(const top of [drive.forwardKmh/3.6,-drive.reverseKmh/3.6]){
+            const start=driveSpeed(0,top,drive,dt);
+            const gain=start/driveSpeed(0,top,original,dt);
+            assert.ok(gain>1.08 && gain<1.20,type);
+            assert.ok(Math.abs(start)<Math.abs(driveSpeed(0,top,vehicles.m1542.drive,dt)),type);
+            for(const target of [0,-top]){
+                const stop=spec=>driveSpeed(top,target,spec,dt);
+                assert.ok(Math.abs(stop(drive)-stop(original))<1e-10,type);
+            }
+        }
+    }
+});
+
 test('steeper grades progressively change acceleration and cruising speed in either gear',()=>{
     const {drive}=vehicles.panzer4,dt=1/60;
     for(const top of [drive.forwardKmh/3.6,-drive.reverseKmh/3.6]){
@@ -79,13 +98,13 @@ test('each shooter deals its own penetrating damage and the autocannon never det
 test('faction changes preserve custom team sizes and the selected seat on every map',()=>{
     for(const map of mapList){
         for(const [friendly,enemy] of [[1,6],[2,3],[6,6]]){
-            const custom={friendlyFaction:'us',mixed:false,playerIndex:friendly-1,
+            const custom={friendlyFaction:'allies',mixed:false,playerIndex:friendly-1,
                 friendly:Array(friendly).fill('greyhound'),enemy:Array(enemy).fill('panzer4')};
-            const fr=changeRosterFaction(custom,'fr');
-            const game=createGame(11,fr,'normal',map.id);
-            assert.equal(game.player.type,'panhard178');assert.equal(fr.playerIndex,friendly-1);
+            const axis=changeRosterFaction(custom,'axis');
+            const game=createGame(11,axis,'normal',map.id);
+            assert.equal(game.player.type,'sdkfz222');assert.equal(axis.playerIndex,friendly-1);
             assert.deepEqual([1+game.allies.length,game.enemies.length],[friendly,enemy]);
-            const mixed=changeRosterFaction({...custom,mixed:true},'de');
+            const mixed=changeRosterFaction({...custom,mixed:true},'axis');
             assert.deepEqual(mixed.friendly,custom.friendly);assert.deepEqual(mixed.enemy,custom.enemy);
         }
     }

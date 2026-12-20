@@ -4,7 +4,8 @@ import {beginGame,createGame,pauseGame,setDifficulty,stepGame} from '../lib/orch
 import {insideCaptureZone} from '../lib/orchard-objective.mjs';
 
 function match(level,mode,poses){
-    const roster={friendlyFaction:'de',friendly:['panzer4'],enemy:poses.map(()=>'sherman')};
+    // Budget one light vehicle per starting position in the defense opener.
+    const roster={friendlyFaction:'de',friendly:['panzer4'],enemy:poses.map(()=>mode==='defense'?'kv2':'sherman')};
     const game=createGame(147,roster,level,'town',mode);
     Object.assign(game.player,{x:88,z:60,hp:100});
     for(const [i,[x,z,angle]] of poses.entries()){

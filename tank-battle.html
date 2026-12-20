@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>果园防线 · 三维坦克对战</title><link rel="icon" href="data:,"><link rel="stylesheet" href="lib/orchard-game.css"><link rel="stylesheet" href="lib/i18n/language.css">
+<title>钢铁对决 · 三维坦克对战</title><link rel="icon" href="data:,"><link rel="stylesheet" href="lib/orchard-game.css"><link rel="stylesheet" href="lib/i18n/language.css">
     <script type="module" src="lib/orchard-garage.mjs"></script>
     <script type="module" src="lib/i18n/page.mjs"></script>
 </head>
@@ -60,7 +60,7 @@
 <header class="immersive-topbar">
 <nav class="topbar-nav" aria-label="场景导航"><a href="index.html" data-online>二战场景馆</a><i></i><a href="tank-race.html">坦克竞速 ↗</a><a href="tank-exhibit.html">坦克展览 ↗</a><a href="bocage.html">果园短片 ↗</a></nav>
 <div class="topbar-utils">
-<span class="sound-controls"><button type="button" id="audio" title="发动机、炮声与命中声" aria-pressed="true">音效开</button><button type="button" id="music" aria-pressed="true" title="原创配乐《果园守夜》">配乐开</button></span>
+<span class="sound-controls"><button type="button" id="audio" title="发动机、炮声与命中声" aria-pressed="true">音效开</button><button type="button" id="music" aria-pressed="true" title="原创配乐《破晓前线》">配乐开</button></span>
 <button type="button" id="manual-open">说明与署名</button>
 <button type="button" id="fullscreen" title="切换全屏 (F)">全屏 ⛶</button>
 <button type="button" class="language-switch" data-language-switch lang="en" aria-label="Switch to English" hidden>English</button>
@@ -72,7 +72,7 @@
 <section id="title-overlay" class="title-overlay" aria-label="进入战备">
 <div class="title-content" id="skirmish-title">
 <small lang="fr">LE VERGER · NORMANDIE 1944</small>
-<h1>果园防线</h1>
+<h1>钢铁对决</h1>
 <p class="heading-note" id="heading-note">诺曼底小镇（200 × 140 米）</p>
 <div id="title-summary" class="title-summary" aria-label="当前出战配置"></div>
 <div class="title-actions">
@@ -94,7 +94,7 @@
 <aside class="lobby-drawer" aria-label="战备指挥台">
 <div class="lobby-head">
 <button type="button" id="back-to-title" class="ghost-btn">← 返回封面</button>
-<span id="faction-matchup">德军 vs 美军</span>
+<span id="faction-matchup">轴心 vs 盟军</span>
 <div class="lobby-tabs" role="tablist" aria-label="配置页签">
 <button type="button" id="tab-setup" role="tab" aria-selected="true" aria-controls="panel-setup">战局设定</button>
 <button type="button" id="tab-roster" role="tab" aria-selected="false" aria-controls="panel-roster">自定义编组</button>
@@ -103,21 +103,45 @@
 <div class="lobby-body">
 <div id="panel-setup" class="lobby-panel" role="tabpanel" aria-labelledby="tab-setup">
 <div class="setup-group">
-<div class="group-head"><h3>我方阵营</h3><span id="setup-matchup-note">切换阵营将联动更新对阵双方</span></div>
-<div id="faction-cards" class="choice-grid choice-factions" role="radiogroup" aria-label="选择我方阵营"></div>
-<select id="friendly-faction" class="sr-select" aria-label="选择我方阵营" title="选择我方阵营"><option value="us">美军</option><option value="de" selected>德军</option><option value="su">苏军</option><option value="it">意军</option><option value="gb">英军</option><option value="fr">法军</option></select>
-</div>
-
-<div class="setup-group">
-<div class="group-head"><h3>对局模式</h3><label class="score-target-choice" id="score-target-wrap"><span>积分目标</span><input type="number" id="score-target" min="100" max="5000" step="1" value="1500" aria-label="积分目标" title="调整积分先到者获胜的目标分数"></label></div>
-<div id="mode-cards" class="choice-grid choice-modes" role="radiogroup" aria-label="选择对局模式"></div>
-<select id="mode-choice" class="sr-select" title="选择对局模式：复活模式双方都会重生，经典模式以歼灭决胜"></select>
-</div>
-
-<div class="setup-group">
 <div class="group-head"><h3>对战战场</h3></div>
 <div id="map-cards" class="choice-grid choice-maps" role="radiogroup" aria-label="选择战场"></div>
 <select id="map-choice" class="sr-select" aria-label="选择战场" title="选择对战战场"></select>
+</div>
+
+<div class="setup-group">
+<div class="group-head"><h3>我方阵营</h3><span id="setup-matchup-note">切换阵营将联动更新对阵双方</span></div>
+<div id="faction-cards" class="choice-grid choice-factions" role="radiogroup" aria-label="选择我方阵营"></div>
+<select id="friendly-faction" class="sr-select" aria-label="选择我方阵营" title="选择我方阵营"><option value="allies">盟军</option><option value="axis" selected>轴心</option></select>
+</div>
+
+<div class="setup-group lineup-setup">
+<div class="group-head"><h3>当前阵容</h3><span id="lineup-origin" class="lineup-origin" data-origin="map" aria-live="polite">地图默认</span></div>
+<div id="setup-squad-preview" class="lineup-board" aria-live="polite"></div>
+<div class="lineup-actions">
+<button type="button" id="open-custom-roster" class="link-btn">调整坦克与数量 →</button>
+<button type="button" id="map-defaults" class="link-btn">使用本地图默认</button>
+</div>
+</div>
+
+<div class="setup-group">
+<div class="group-head"><h3>通用阵容预设</h3></div>
+<p class="setup-tip">选择预设会替换当前阵容，并保存为本地图的自定义编组。</p>
+<div id="preset-bar" class="preset-bar" role="group" aria-label="通用阵容预设"></div>
+</div>
+
+<div class="setup-group">
+<div class="group-head"><h3>对局模式</h3><label class="score-target-choice" id="score-target-wrap"><span>积分目标</span><input type="number" id="score-target" min="100" max="10000" step="1" value="3000" aria-label="积分目标" title="调整积分先到者获胜的目标分数"></label></div>
+<div id="mode-cards" class="choice-grid choice-modes" role="radiogroup" aria-label="选择对局模式"></div>
+<div class="setup-group" id="wave-rules" hidden>
+<div class="group-head"><h3>敌军波次预览</h3></div>
+<ol id="wave-plan"></ol>
+<p class="setup-tip">敌军先派轻装部队，重坦最早在倒数第二波登场。末波按车库编组全员出战。</p>
+</div>
+<div class="setup-group" id="elimination-rules" hidden>
+<label class="rule-toggle"><input type="checkbox" id="friendly-fire" checked aria-describedby="friendly-fire-note"><span>友军误伤</span></label>
+<p class="setup-tip" id="friendly-fire-note">双方均可误伤队友，伤害减半。误毁友车不得分。</p>
+</div>
+<select id="mode-choice" class="sr-select" title="选择对局模式：复活模式双方都会重生，经典模式以歼灭决胜"></select>
 </div>
 
 <div class="setup-group"><label class="graphics-quality"><span>画质</span><select data-graphics-quality></select></label></div>
@@ -134,33 +158,26 @@
 <label class="rule-toggle"><input type="checkbox" id="fog-of-war" checked><span>视野迷雾</span></label>
 <p class="setup-tip">敌车只有进入我方视野才会出现在小地图与威胁提示上</p>
 </div>
-
-<div class="setup-group">
-<div class="group-head"><h3>快捷预设</h3><button type="button" id="map-defaults" class="link-btn">恢复地图推荐</button></div>
-<div id="preset-bar" class="preset-bar" role="group" aria-label="快捷编组预设"></div>
-</div>
-
-<div class="setup-group">
-<div class="group-head"><h3>出战车组</h3><button type="button" id="open-custom-roster" class="link-btn">自定义双方坦克 →</button></div>
-<div id="setup-squad-preview" class="squad-preview"></div>
-</div>
 </div>
 
 <div id="panel-roster" class="lobby-panel" role="tabpanel" aria-labelledby="tab-roster" hidden>
 <section id="roster-panel" class="roster-panel" aria-label="双方阵营与出战编组">
 <div class="roster-toolbar">
+<div class="roster-toolbar-row">
 <label class="mixed-toggle"><input type="checkbox" id="mixed-factions"><span>允许混编</span></label>
-<span class="roster-tip">双方的开局资源相同。点击「设为座车」选择驾驶车辆。</span>
+<button type="button" id="roster-defaults" class="link-btn">恢复地图默认</button>
+</div>
+<span class="roster-tip">同一种坦克可重复添加；达到 6 辆或资源不足时不能再添加。点击「设为座车」选择驾驶车辆。</span>
 </div>
 <div class="roster-columns">
 <div class="roster-team friendly">
-<div class="team-head"><h2><span>我方阵营</span> · <strong id="friendly-faction-name">德军</strong></h2><span id="friendly-count" aria-live="polite"></span></div>
+<div class="team-head"><h2><span>我方阵营</span> · <strong id="friendly-faction-name">轴心</strong></h2><span id="friendly-count" aria-live="polite"></span></div>
 <div id="friendly-slots" class="team-slots" role="list" aria-label="我方出战坦克"></div>
 <div class="picker-label">点击添加我方坦克</div>
 <div id="friendly-picker" class="team-picker" role="group" aria-label="添加我方坦克"></div>
 </div>
 <div class="roster-team enemy">
-<div class="team-head"><h2><span>敌方阵营</span> · <strong id="enemy-faction-name">美军</strong></h2><span id="enemy-count" aria-live="polite"></span></div>
+<div class="team-head"><h2><span>敌方阵营</span> · <strong id="enemy-faction-name">盟军</strong></h2><span id="enemy-count" aria-live="polite"></span></div>
 <div id="enemy-slots" class="team-slots" role="list" aria-label="敌方出战坦克"></div>
 <div class="picker-label">点击添加敌方坦克</div>
 <div id="enemy-picker" class="team-picker" role="group" aria-label="添加敌方坦克"></div>
@@ -171,6 +188,7 @@
 </div>
 <div class="lobby-footer">
 <div id="lineup" aria-label="本局双方编组"><span id="friendly-line"></span><span id="enemy-line"></span></div>
+<span id="lineup-error" role="alert" hidden>车型载入失败，请重试</span>
 <div class="lobby-cta"><button type="button" class="btn-secondary" data-free-drive disabled hidden>自由驾驶</button><button type="button" id="action" disabled>正在装载</button></div>
 </div>
 </aside>
@@ -179,14 +197,23 @@
 <div id="battle-hud-top" class="battle-hud-top" aria-label="战局仪表">
 <span class="phase-pill"><i class="lamp"></i> <strong id="phase">准备入场</strong></span>
 <div class="hud-stat"><small>我方存活</small><b id="friends">3 / 3</b></div>
-<div id="score-track" hidden><small>积分 · 目标 <b id="score-goal">1500</b></small><div class="score-bar"><i id="score-fill-friendly"></i><i id="score-fill-enemy"></i></div><b id="score-split">0 : 0</b></div>
+<div id="score-track" hidden><small>积分 · 目标 <b id="score-goal">3000</b></small><div class="score-bar"><i id="score-fill-friendly"></i><i id="score-fill-enemy"></i></div><b id="score-split">0 : 0</b></div>
 <strong id="mission-status" hidden></strong>
+<span id="wave-preview" hidden></span>
 <div id="capture-track" hidden><small id="capture-label">广场无人控制</small><div class="capture-bar"><i id="capture-fill"></i></div></div>
 <div class="hud-stat"><small>敌方存活</small><b id="hostiles">3 / 3</b></div>
 <div class="hud-stat"><small>得分</small><b id="score">00000</b></div>
 </div>
 
-<details class="minimap" open><summary>小地图 <span class="map-controls"><span aria-hidden="true">北 ↑</span><button type="button" id="minimap-size" title="放大或还原小地图 (M)">放大</button></span></summary><canvas id="minimap" role="img" aria-label="战场俯视图，点击可将指挥视角移到该处"></canvas><div class="map-key"><span>▲ 玩家</span><span>◆ 友车</span><span>● 敌车</span></div></details>
+<details class="minimap" open><summary>小地图 <span class="map-controls"><span aria-hidden="true">北 ↑</span><button type="button" id="minimap-size" title="放大或还原小地图 (M)">放大</button></span></summary><canvas id="minimap" role="img" aria-label="战场俯视图，点击可将指挥视角移到该处"></canvas><div class="map-key"><span>▲ 玩家</span><span>◆ 友车</span><span>● 敌车</span><span class="pack-key">✚ 血包</span></div></details>
+
+<aside id="mission-revive" class="mission-revive" role="region" aria-label="本波增援复活" hidden>
+<div class="mission-revive-head"><strong id="mission-revive-label">本波可复活 1 辆</strong><b id="mission-revive-timer">20s</b></div>
+<div class="mission-revive-bar"><i id="mission-revive-fill"></i></div>
+<button type="button" id="mission-revive-default" class="mission-revive-default"></button>
+<small id="mission-revive-note" class="mission-revive-note">倒计时结束自动复活</small>
+<div id="mission-revive-cards" class="mission-revive-cards"></div>
+</aside>
 
 <canvas id="command-overlay" aria-hidden="true" hidden></canvas>
 <div class="battle-controls">
@@ -223,7 +250,9 @@
 
 <div class="aim-cursor" aria-hidden="true"></div>
 <div id="scope-impact" aria-hidden="true" hidden></div>
-<div class="reticle"><span id="dispersion-ring" class="dispersion-ring" aria-hidden="true"></span><i aria-hidden="true"></i><span class="drop-ticks" aria-hidden="true"><b data-range="100"></b><b data-range="200"></b></span><span id="aim-range" aria-hidden="true"></span><span id="cycle-readout" role="timer" aria-live="off" hidden><b id="cycle-text"></b><span class="cycle-line"><span id="cycle-fill"></span></span></span><button type="button" id="reticle-look" class="reticle-look" hidden><kbd>L</kbd><span>开启鼠标环视</span></button></div>
+<div class="reticle"><span id="dispersion-ring" class="dispersion-ring" aria-hidden="true"></span><i aria-hidden="true"></i><span class="drop-ticks" aria-hidden="true"><b data-range="100"></b><b data-range="200"></b></span><span id="aim-range" aria-hidden="true"></span>
+<span id="ally-warning" hidden>前方有友车</span>
+<span id="cycle-readout" role="timer" aria-live="off" hidden><b id="cycle-text"></b><span class="cycle-line"><span id="cycle-fill"></span></span></span><button type="button" id="reticle-look" class="reticle-look" hidden><kbd>L</kbd><span>开启鼠标环视</span></button></div>
 <span id="impact-note" role="status" hidden></span>
 <div id="contact" aria-hidden="true"></div>
 <div id="feedback" role="status">正在装载诺曼底小镇…</div>
@@ -280,13 +309,17 @@
 <div class="manual-body">
 <div class="instructions">
 <p><b>战术指挥</b> 点击小地图可将指挥视角定位到该处。按 M 放大地图并释放鼠标。按 C 进入指挥视角，框选友车后右键下令。选中一辆友车，点「接管驾驶」或按 C 即可驾驶，移动鼠标转动炮塔，Esc 释放鼠标。</p>
-<p><b>分波任务</b> 分波歼灭战共三波，守城战共四波。每波清完有八秒整备。守城时敌军单独占据标记区域会消耗守备值，友军进入即可制止。守备值耗尽或全队损失即告失败。</p>
-<p class="desktop"><b>驾驶</b> W / S 前进倒车，A / D 转向车体。<b>炮塔</b> 拖动画面或用 Q / E 转动，左键或空格开火。「鼠标环视」可连续转头。机炮可按 R 提前换匣，V 切换镜头，M 放大地图，L 开关鼠标环视，F 切换全屏，P 暂停，H 快捷键表。Esc 只用来释放鼠标，不绑定任何功能。</p>
+<p><b>分波任务</b> 分波歼灭战共五波，守城战共六波。每波清完有八秒整备。守城时敌军单独占据标记区域会消耗守备值，友军进入即可制止。守备值耗尽或全队损失即告失败。若有车损，右上角会弹出 20 秒复活提示，按 G 或倒计时结束自动复活默认推荐车辆，也可点选其他已损车辆。</p>
+<p><b>敌军波次预览</b> 分波歼灭战的默认敌军从轻装侦察逐步升级到中坦主攻，第四波加入一辆重坦，第五波由两辆重坦带领中坦出战。四车地图的敌军规模较小。守城战和自定义敌军以车库编组为末波，前几波从同阵营选用较弱的车辆。</p>
+<p><b>分波歼灭战</b> 每次整备时，存活的我方车辆各恢复最大装甲的 25%。</p>
+<p><b>友军误伤</b> 分波歼灭战默认开启，可在战备中关闭。双方误伤队友时造成一半伤害，可能击毁友车。误伤不计得分、击杀和助攻，战报另列我方误伤与误毁。</p>
+<p class="desktop"><b>驾驶</b> W / S 前进倒车，A / D 转向车体。<b>炮塔</b> 拖动画面或用 Q / E 转动，左键或空格开火。「鼠标环视」可连续转头；未开启时准星下方会显示提示，点击提示或按 L 开启。机炮可按 R 提前换匣，V 切换镜头，M 放大地图，L 开关鼠标环视，F 切换全屏，P 暂停，H 快捷键表。Esc 只用来释放鼠标，不绑定任何功能。</p>
 <p class="mobile"><b>驾驶</b> 使用方向键前进、倒车和转向。滑动画面转动炮塔，按住「开火」射击，机炮可点「补弹」提前换匣。</p>
 <p><b>瞄准镜</b> 按 V 或点视角按钮，依次切换跟车、炮塔和 2× 瞄准镜，再按一次回到跟车。滚轮或倍率按钮可切换 2× / 4×。十字是观察方向，圆环跟随炮管，停车后会收紧。琥珀色斜杠表示炮口受阻。街道内弹道较平，远处仍有下坠，可参考镜内的 100 / 200 米刻度。射后瞄具会略微上跳，白色虚环在可见弹着点停留约 1.6 秒，可据此手动修正下一发。</p>
 <p><b>装甲</b> 分部位与倾角判定：车体首上与炮盾正面极易未击穿或跳弹；履带与车体首下较易击穿并减速（履带断履 / 传动受震）；车尾动力舱最易击穿且冒烟减速（扣 1.5 格）；炮塔受击减慢转炮。准星中心色提示击穿概率（绿高 / 黄中 / 红低），命中后准星与落点均有即时反馈，未击穿与跳弹扣 0 格。</p>
-<p><b>模式</b> 默认「复活模式」：双方车辆被击毁后约 12 秒回到战场，积分先到目标分数者获胜；履带命中会让车辆彻底趴窝（仍可转炮开火），若受击前装甲已降至 25% 或以下，再次被主炮击穿时可能殉爆。复活模式装甲较薄，另有中心广场争夺：控制据点可持续得分，双方同时在圈内时暂停据点计分。敌方场上兵力不足时会送来增援波次。选「经典模式」则维持旧规则：装甲、履带减速与歼灭制胜不变，广场与增援不启用。</p>
-<p><b>难度与技能</b> 敌军难度分简单、普通、困难与老兵四档：档位越高，敌车转炮更快、射得更准，会预判我方移动、优先打残血目标、绕到侧后包抄，并在同一目标上分火。按 1 投放烟幕以遮断视线，按 3 紧急抢修以清除履带与动力受损并修复 1 格装甲。也可点按屏幕上的技能按钮。开启「视野迷雾」后，敌车只有进入我方视野才会出现在小地图与威胁提示上，失去目标后小地图只保留短暂的最后位置。</p>
+<p><b>模式</b> 默认「复活模式」：双方车辆被击毁后约 12 秒回到战场，积分先到目标分数者获胜；履带命中会让车辆彻底趴窝（仍可转炮开火），若受击前装甲已降至 25% 或以下，再次被主炮击穿时可能殉爆。电脑彼此交火伤害降至 45% 且不触发殉爆，电脑命中玩家座车伤害微调至 75%，但你击中后 8 秒内或由你点名集火的目标会承受友军全额伤害；玩家亲手击毁（+240 / +120）、助攻（+60）及亲自守点（双倍占点速度、14 分/秒）均享更高积分权重，电脑互杀与纯电脑守点得分较低。复活模式装甲较薄，另有中心广场争夺与敌方增援波次。选「经典模式」则维持旧规则：无复活、履带仅减速，广场与增援不启用（同样保留电脑互打与对我方缓伤以及你的破口全伤）。</p>
+<p><b>血包</b> 每 20 秒随机出现一个血包，绿色十字标出位置。双方受损车辆驶过即可恢复 2 格装甲，最多回到满格。满装甲车辆不会消耗血包。每个血包保留 40 秒，场上最多两个。</p>
+<p><b>难度与技能</b> 敌军难度分简单、普通、困难与老兵四档：档位越高，敌车转炮更快、射得更准，会预判我方移动、优先打残血目标、绕到侧后包抄，并在同一目标上分火。按 1 投放烟幕以遮断视线，按 3 紧急抢修，只排除部件故障。也可点按屏幕上的技能按钮。开启「视野迷雾」后，敌车只有进入我方视野才会出现在小地图与威胁提示上，失去目标后小地图只保留短暂的最后位置。</p>
 </div>
 <div class="model-credits">
 <h3>车辆模型与署名</h3>

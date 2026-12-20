@@ -1,24 +1,26 @@
-# 二战坦克大战 · 诺曼底果园与苏州河防线
+# 二战坦克大战 · 诺曼底果园
 
-在诺曼底果园的 6 张战场上驾驶 17 款装甲车辆，或进入架空的 1937 年上海守卫苏州河。另有装甲展览、竞速和 54 秒果园遭遇短片。
+在钢铁对决的 6 张地图中，任选 17 款装甲车辆之一参加战斗。另有装甲展览、竞速和 54 秒果园遭遇短片。
 
 [English](README.md) | **中文**
 
 [![在线体验](https://img.shields.io/badge/立即开玩-在线版-2ea44f?style=for-the-badge)](https://animagus32.github.io/ww2-tank-battle/tank-battle.html) [![离线单文件](https://img.shields.io/badge/下载-单文件离线版-1f6feb?style=for-the-badge)](https://github.com/animagus32/ww2-tank-battle/releases/latest) [![MIT 许可](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
 
-[![二战坦克大战 · 诺曼底果园与苏州河防线](docs/media/tank-battle.gif)](https://animagus32.github.io/ww2-tank-battle/tank-battle.html)
+[![二战坦克大战 · 诺曼底果园](docs/media/tank-battle.gif)](https://animagus32.github.io/ww2-tank-battle/tank-battle.html)
 
-二战坦克大战 · 诺曼底果园与苏州河防线 是 [二战舰队与陆战](https://github.com/animagus32/ww2-fleet-core) 系列的独立场景仓库，共用同一套浏览器内核与多语言运行时，可单独克隆、运行与导出。
+二战坦克大战 · 诺曼底果园 是 [二战舰队与陆战](https://github.com/animagus32/ww2-fleet-core) 系列的独立场景仓库，共用同一套浏览器内核与多语言运行时，可单独克隆、运行与导出。
 
 ## 核心亮点
 
-- 美/德/苏/意/英/法 6 阵营 17 款装甲车辆（谢尔曼、霞飞、潘兴、四号、虎 I、虎王、T-34-85、KV-1E、KV-2、M15/42、M8、Sd.Kfz. 222、亨伯 Mk IV、潘哈德 178、丘吉尔 Mk VII、M4A2 谢尔曼、T17E1 猎鹿犬），支持 1v1–6v6 自由编组与小镇、铁路站场、河埠集市、风车丘陵、草地野战机场和水墨古城砚溪渡六张地图
-- 每局开战前有 20.48 秒的战场预览，配乐为《果园守夜》。点击画面或按**空格**、**回车**可跳过，直接进入跟车视角。预览结束后才开始计时，按 **C** 可切换到战术指挥视角。
-- 战术俯视指挥、三波歼灭战与四波守城战
+- 盟军和轴心国两大阵营，美、德、苏、意、英、法共 17 款装甲车辆（谢尔曼、霞飞、潘兴、四号、虎 I、虎王、T-34-85、KV-1E、KV-2、M15/42、M8、Sd.Kfz. 222、亨伯 Mk IV、潘哈德 178、丘吉尔 Mk VII、M4A2 谢尔曼、T17E1 猎鹿犬），支持 1v1–6v6 自由编组与小镇、铁路站场、河埠集市、风车丘陵、草地野战机场和水墨古城砚溪渡六张地图
+- 每局开战前有 20.48 秒的战场预览，配乐为《破晓前线》。点击画面或按**空格**、**回车**可跳过，直接进入跟车视角。预览结束后才开始计时，按 **C** 可切换到战术指挥视角。
+- 四档敌军难度可选。歼灭战有 5 波，守城战有 6 波。复活模式目标默认为 3000 分，可设置为 100–10000 分。
+- 建筑受击后分段破损、倒塌，碎块落地，掩体和可通行区域随之改变。
+- 双方都能拾取血包。每 20 秒尝试投放一个，保留 40 秒，拾取可恢复 2 点装甲。紧急抢修用于修复部件故障。
 - 17 款装甲车辆独立 Web Audio 引擎合成（星型九缸、V8、迈巴赫 V12、V-2 柴油敲击）、电动/液压炮塔转向音与按口径缩放的炮声及后坐力
 - 支持分部位装甲厚度与倾角跳弹判定、履带/动力/炮塔模块损伤与弹药架殉爆
-- Meshopt + EXT_texture_webp 按需分包加载（首屏仅 ~5 MB），并提供单文件离线 HTML 发行版
-- 可在 Mac 上运行 `make tank-mac` 构建离线 App，内含淞沪会战、果园防线、竞速、展览与果园短片。
+- Meshopt + EXT_texture_webp 按需分包加载，并提供单文件离线 HTML 发行版
+- 可在 Mac 上运行 `make tank-mac` 构建离线 App，内含钢铁对决、竞速、展览与果园短片。
 - 零前端构建：原生 HTML、CSS、ES Module、WebGL 2 与可重建 Blender 资产
 
 ## 在线试玩与浏览
@@ -26,8 +28,7 @@
 | 页面 | 内容 |
 | --- | --- |
 | [**果园路口 · 坦克遭遇战**](https://animagus32.github.io/ww2-tank-battle/bocage.html) | 八辆坦克沿双路推进 · 54 秒交锋 |
-| [**果园防线 · 坦克对战**](https://animagus32.github.io/ww2-tank-battle/tank-battle.html) | 美/德/苏/意/英/法 17 款装甲车辆 1v1–6v6 对战，6 张可切换战场 |
-| [**淞沪会战 · 苏州河防线**](https://animagus32.github.io/ww2-tank-battle/shanghai.html) | 驾驶三车跨越三座桥，争夺苏州河两岸四处据点。另有四关连续战役和经典五波。 |
+| [**钢铁对决 · 坦克对战**](https://animagus32.github.io/ww2-tank-battle/tank-battle.html) | 美/德/苏/意/英/法 17 款装甲车辆 1v1–6v6 对战，6 张可切换战场 |
 | [**果园装甲 · 坦克展览**](https://animagus32.github.io/ww2-tank-battle/tank-exhibit.html) | 十七款装甲车辆、炮塔、履带与主炮试射 |
 | [**磨坊拉力赛 · 坦克竞速**](https://animagus32.github.io/ww2-tank-battle/tank-race.html) | 四辆坦克在磨坊环线竞速三圈，沿途补充氮气、开炮超车 |
 
@@ -46,11 +47,10 @@ make run
 
 ## 离线展品
 
-离线展品将页面、三维模型、贴图与音频打包进单个 HTML 文件，断网双击即可运行：`bocage.html`、`tank-battle.html`、`tank-exhibit.html`、`tank-race.html`、`shanghai.html`。
+离线展品将页面、三维模型、贴图与音频打包进单个 HTML 文件，断网双击即可运行：`bocage.html`、`tank-battle.html`、`tank-exhibit.html`、`tank-race.html`。
 
 ```sh
 make bocage-exhibit
-make shanghai-exhibit
 ```
 
 也可以直接在 [GitHub Releases](https://github.com/animagus32/ww2-tank-battle/releases/latest) 下载打包好的单文件。Blender 原生工程不随 Release 分发，重建命令见 [tools/blender/](tools/blender/) 下的建模说明。
@@ -74,7 +74,6 @@ make check
 
 | 文档 | English | 中文 |
 | --- | --- | --- |
-| 淞沪会战 · 苏州河防线建模说明 | [English](tools/blender/shanghai/README.md) | [中文](tools/blender/shanghai/README.zh-CN.md) |
 | 诺曼底果园 · 坦克与场景建模说明 | [English](tools/blender/bocage/README.md) | [中文](tools/blender/bocage/README.zh-CN.md) |
 | Sketchfab 坦克参考模型与许可 | [English](参考模型/Sketchfab-坦克/README.md) | [中文](参考模型/Sketchfab-坦克/README.zh-CN.md) |
 

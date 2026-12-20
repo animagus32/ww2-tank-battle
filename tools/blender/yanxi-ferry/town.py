@@ -230,6 +230,15 @@ LOTS = [
     ('South lane inn',47.1,-28.1,14.1,5.3,174,2,'gallery'),
 ]
 
+# Keep the original lot order in both the collision bake and packed GLB.
+BUILDING_IDS={row[0]:i for i,row in enumerate(LOTS)}
+BUILDING_IDS.update({
+    '望潮阁 · three-storey river belvedere':len(LOTS),
+    '望潮阁 · gilded tower board':len(LOTS),
+    '茶 · tea house tablet':next(i for i,row in enumerate(LOTS) if row[-1]=='teashop'),
+    '南街 · merchant banners and silk dryers':BUILDING_IDS['South lane inn'],
+})
+
 
 def rounded(f, center, radii, mat, segments=10):
     """Faceted sack, jar belly or other rounded form, with small flat caps."""

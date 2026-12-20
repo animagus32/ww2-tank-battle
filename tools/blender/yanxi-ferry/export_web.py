@@ -8,6 +8,7 @@ import json
 import math
 import os
 from pathlib import Path
+import runpy
 import shutil
 import struct
 import subprocess
@@ -26,6 +27,7 @@ OUTPUT = ROOT / 'runtime' / 'bocage' / 'drive-yanxi.glb'
 PINE_GROUP = '苍松 • Wind-bent pine groves'
 INK = 'Yanxi pigment'
 SIGN_PREFIX = 'Yanxi inscription — '
+BUILDING_IDS = runpy.run_path(str(HERE/'town.py'))['BUILDING_IDS']
 
 
 def values(items, prop, size=1, dtype=np.float32):
@@ -166,6 +168,10 @@ def make_stage(source):
             if collection.name=='Inscriptions' or 'hand-cut seal' in obj.name:
                 copy.name=SIGN_PREFIX+obj.name.removeprefix('GEO-')
                 continue
+            plot=BUILDING_IDS.get(obj.name.removeprefix('GEO-'))
+            if plot is not None:
+                copy.name='Yanxi building '+str(plot)+' '+str(len(stage.objects))
+                continue
             if category in ('mist','earth','water') or 'Cinnabar above' in obj.name:
                 copy.name='Yanxi '+obj.name.removeprefix('GEO-')
                 continue
@@ -265,7 +271,12 @@ def finish_geometry(path,source_path):
     groups=defaultdict(list)
     kept=[]
     for node in doc['nodes']:
-        if node.get('name','').startswith('Pine instance'):
+        name=node.get('name','')
+        if name.startswith('Yanxi building '):
+            node['extras']={'siteId':int(name.split()[2])}
+        elif name.startswith(SIGN_PREFIX) and name[len(SIGN_PREFIX):] in BUILDING_IDS:
+            node['extras']={'siteId':BUILDING_IDS[name[len(SIGN_PREFIX):]]}
+        if name.startswith('Pine instance'):
             groups[node['mesh']].append(node)
         else:
             kept.append(node)
