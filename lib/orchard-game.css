@@ -308,10 +308,13 @@ body[data-screen="result"] .topbar-nav{display:none!important}
 .dispersion-ring{pointer-events:none;position:absolute;top:50%;left:50%;width:24px;height:24px;transform:translate(-50%,-50%);border:1px solid #fff4d199;border-radius:50%;box-shadow:0 0 2px #101b1688}
 .drop-ticks{pointer-events:none;position:absolute;top:50%;left:50%;width:0;height:0}
 #field:not(.scoped)~.reticle .drop-ticks{display:none}
-.drop-ticks b{position:absolute;left:0;transform:translate(-50%,-50%);height:1px;background:#fff4d0cc;box-shadow:0 1px 1px #101b16}
-.drop-ticks b[data-range="100"]{top:10px;width:10px}.drop-ticks b[data-range="200"]{top:20px;width:16px}
-.drop-ticks b:after{content:attr(data-range);position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);font:600 8px/1 ui-monospace,monospace;color:#fff2c6cc;text-shadow:0 1px 2px #101a16;white-space:nowrap}
+/* Put the two marks on opposite sides so a shallow arc leaves the centre dot clear. */
+.drop-ticks b{position:absolute;transform:translateY(-50%);height:1px;background:#fff4d0cc;box-shadow:0 1px 1px #101b16}
+.drop-ticks b[data-range="100"]{right:3px;width:8px}.drop-ticks b[data-range="200"]{left:3px;width:11px}
+.drop-ticks b:after{content:attr(data-range);position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);font:600 9px/1 ui-monospace,monospace;color:#fff2c6;background:#101b1699;padding:1px 2px;border-radius:2px;text-shadow:0 1px 2px #101a16;white-space:nowrap}
 .drop-ticks b[data-range="100"]:after{left:auto;right:calc(100% + 4px)}
+#field.scoped~.reticle #aim-range{left:calc(50% + 48px)}
+#field.scoped~.reticle #ally-warning{right:calc(50% + 48px)}
 .reticle[data-lock=blocked]{opacity:.48}.reticle[data-lock=blocked] i{background:#c2beb0}
 #field.scoped~.stage-vignette{background:radial-gradient(ellipse at center,transparent 38%,#0b130f4d 76%,#070c0ac9)}
 #field.scoped~.aim-cursor{
