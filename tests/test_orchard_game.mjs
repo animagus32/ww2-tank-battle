@@ -800,10 +800,29 @@ test('a fired shell follows a shallow arc across the avenue',()=>{
         }
     }
     assert.ok(measured,'shell should travel past 72 m over North Ring Ave');
-    const expected=.5*ballisticSpec.friendlyGravity*measured.t*(measured.t+1/60);
-    assert.ok(measured.drop>.08 && measured.drop<.15);
+    const expected=.5*ballisticSpec.friendlyGravity*measured.t**2;
+    assert.ok(measured.drop>.04 && measured.drop<.05);
     assert.ok(Math.abs(measured.drop-expected)<1e-5);
     assert.ok(measured.dy<dy0);
+});
+test('level shots from either side match the range marks regardless of step size',()=>{
+    for(const friendly of [true,false]){
+        const speed=friendly?ballisticSpec.friendlySpeed:ballisticSpec.enemySpeed;
+        const gravity=friendly?ballisticSpec.friendlyGravity:ballisticSpec.enemyGravity;
+        assert.equal(speed,friendly?340:245);
+        for(const dt of [1/60,1/120]){
+            const s=classicGame();beginGame(s);
+            const b={x:-65,y:8,z:-42,dx:1,dy:0,dz:0,speed,gravity,ballistic:true,friendly,age:0};
+            s.shells.push(b);
+            const steps=Math.round(100/(speed*dt));
+            for(let i=0;i<steps;i++)stepGame(s,{},dt);
+            assert.ok(s.shells.includes(b));
+            const range=b.x+65;
+            assert.ok(Math.abs(range-speed*steps*dt)<1e-8);
+            assert.ok(Math.abs((8-b.y)-.08*(range/100)**2)<1e-8);
+            assert.ok(Math.abs(b.dy*b.speed+gravity*b.age)<1e-8);
+        }
+    }
 });
 test('firing triggers physical hull recoil kickback and spikes bloom, which settles when stationary',()=>{
     const run=type=>{
