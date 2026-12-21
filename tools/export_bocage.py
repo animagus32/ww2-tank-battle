@@ -19,7 +19,7 @@ def export():
     write_exhibit(game, ROOT/'dist/tank-battle.html', 'tank-assets',
                   {name: embed(ROOT/'runtime/bocage'/name) for name in
                    (*tank_files, 'drive-orchard.glb', 'drive-station.glb', 'drive-quayside.glb',
-                    'drive-windmill.glb', 'drive-airfield.glb', 'drive-yanxi.glb', 'flight-prop.glb')},
+                    'drive-airfield.glb', 'drive-yanxi.glb', 'flight-prop.glb')},
                   include_ocean=False, extra_licenses=('yuka.LICENSE',))
     race = (ROOT/'tank-race.html').read_text()
     race_models = ('chaffee', 'sherman', 'pershing', 'churchill7')

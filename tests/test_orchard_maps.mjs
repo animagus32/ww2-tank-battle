@@ -29,9 +29,9 @@ const bigRoster={
     playerIndex:0
 };
 
-test('the map registry offers six battlefields with the town as default',()=>{
+test('the map registry offers five battlefields with the town as default',()=>{
     assert.equal(defaultMap,'town');
-    assert.deepEqual(mapList.map(m=>m.id),['town','station','quayside','windmill','airfield','yanxi']);
+    assert.deepEqual(mapList.map(m=>m.id),['town','station','quayside','airfield','yanxi']);
     assert.equal(maps.station.glb,'drive-station.glb');
     assert.equal(getMap('station').board,stationBoard);
     assert.equal(getMap('missing').id,'town');
@@ -130,7 +130,7 @@ test('a station match replays identically and the town keeps its own opening',()
 });
 
 test('the default roster deploys on every battlefield',()=>{
-    for(const id of ['town','station','quayside','windmill','airfield','yanxi']){
+    for(const id of ['town','station','quayside','airfield','yanxi']){
         const game=createGame(147,defaultRoster,'hard',id);
         assert.equal(game.map,id);
         assert.ok(game.player&&game.enemies.length>=2);
@@ -301,7 +301,7 @@ test('a Tiger II drives the church bend, market turn and quay with the baked rub
 test('first visit selects veteran and diverse, similarly priced teams on each map',()=>{
     const expected={
         town:[5,'panzer4'],station:[5,'t34'],quayside:[6,'sherman'],
-        windmill:[4,'panhard178'],airfield:[6,'sherman'],yanxi:[4,'sherman']
+        airfield:[6,'sherman'],yanxi:[4,'sherman']
     };
     for(const [id,[size,lead]] of Object.entries(expected)){
         const game=createGame(12,undefined,undefined,id);
@@ -396,75 +396,6 @@ test('heavy vehicles fit through the town yard openings and the diagonal orchard
         for(let i=0;i<=steps;i++){
             const px=x+(tx-x)*i/steps,pz=z+(tz-z)*i/steps;
             assert.equal(board.hullContact(px,pz,angle,vehicles.tiger2,game.bricks),null,`blocked at ${px}, ${pz}`);
-        }
-    }
-});
-
-test('Windmill Hill keeps the square, three roads and the aqueduct opening drivable',()=>{
-    const board=maps.windmill.board;
-    assert.deepEqual(board.fieldBounds,{x:100,z:70});
-    assert.equal(board.roadCover(0,0),1);
-    assert.ok(board.coverHeight(0,-20)>8,'windmill tower');
-    assert.ok(board.coverHeight(6,39)>8,'aqueduct pier');
-    assert.equal(board.coverHeight(0,39),0,'arch is open');
-    assert.equal(board.solidAtHeight(0,39,3),false);
-    assert.equal(board.solidAtHeight(0,39,8),true);
-    for(const side of [true,false]){
-        for(const p of board.spawnCandidates(side)){
-            assert.ok(board.roadCover(p.x,p.z)>.5);
-            assert.equal(board.hullContact(p.x,p.z,p.angle,vehicles.tiger2,[]),null);
-        }
-    }
-
-    const roster={mixed:true,friendlyFaction:'de',friendly:['tiger2'],enemy:['sherman']};
-    const paths=[
-        [[-81,-4],[-76,-24],[-60,-45],[-36,-49],[-12,-40],[11,-43],[37,-49],[62,-44],[75,-25],[81,-4]],
-        [[-84,0],[-62,-2],[-35,1],[0,0],[35,-1],[61,2],[84,0]],
-        [[-82,5],[-76,30],[-59,46],[-33,45],[0,53],[33,46],[57,49],[75,29],[82,5]],
-        [[0,53],[0,39],[1,26],[0,14],[0,0]]
-    ];
-    for(const [[x,z],...waypoints] of paths){
-        const game=createGame(42,roster,'normal','windmill','respawn');
-        game.mode='playing';game.enemies=[];game.waves=null; // Isolate the lanes from moving vehicles.
-        const tank=game.player;
-        Object.assign(tank,{x,z,angle:Math.atan2(waypoints[0][1]-z,waypoints[0][0]-x)});
-        for(const [tx,tz] of waypoints){
-            const distance=()=>Math.hypot(tx-tank.x,tz-tank.z);
-            for(let tick=0;tick<1100 && distance()>1.2;tick++){
-                const bearing=Math.atan2(tz-tank.z,tx-tank.x)-tank.angle;
-                const turn=Math.atan2(Math.sin(bearing),Math.cos(bearing));
-                stepGame(game,{steer:Math.max(-1,Math.min(1,turn*2.8)),drive:Math.abs(turn)<.23?.95:0},1/60);
-            }
-            assert.ok(distance()<=1.2,`blocked on approach to (${tx}, ${tz}) at (${tank.x}, ${tank.z}), ${game.mode}, t=${game.time}`);
-        }
-    }
-});
-
-test('Windmill Hill banks screen both lanes and leave four marked crossings through the flowers',()=>{
-    const board=maps.windmill.board;
-    for(const [x,z] of [[-30,-56],[61,-33],[-23,56],[34,37.5]]){
-        assert.ok(board.solidAtHeight(x,z,2),`missing hedge at ${x}, ${z}`);
-    }
-    for(const [x,z] of [[-30,37.5],[22,57]]){
-        assert.equal(board.coverHeight(x,z),0);
-        assert.ok(board.solidAtHeight(x,z,.4) && !board.solidAtHeight(x,z,2));
-    }
-    const crossings=[
-        [[-47,-65],[-46,-58],[-45,-48],[-44,-37],[-40,-30],[-34,-26]],
-        [[50,-65],[47,-57],[47,-47],[48,-36],[42,-29],[36,-25]],
-        [[-46,29],[-48,39],[-47,47],[-45,58],[-43,66]],
-        [[48,30],[47,40],[46,48],[44.5,59],[44,66]],
-    ];
-    for(const path of crossings){
-        for(let j=1;j<path.length;j++){
-            const [x,z]=path[j-1],dx=path[j][0]-x,dz=path[j][1]-z;
-            const steps=Math.ceil(2*Math.hypot(dx,dz)),angle=Math.atan2(dz,dx);
-            for(let i=0;i<=steps;i++){
-                const px=x+dx*i/steps,pz=z+dz*i/steps;
-                assert.ok(board.roadCover(px,pz)>.6);
-                assert.equal(board.hullContact(px,pz,angle,vehicles.tiger2,[]),null);
-                assert.equal(board.solidAtHeight(px,pz,1.6),false);
-            }
         }
     }
 });

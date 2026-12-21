@@ -53,3 +53,12 @@ test('reassigning a vehicle refreshes the livery',()=>{
         assert.equal(finish.uPaintColor.value.getHex(),liveries[faction]);
     }
 });
+
+test('Panhard camouflage survives the French finish and takes other platoon colours',()=>{
+    const panel=new MeshStandardMaterial({name:'main'});
+    const home=uniforms(paintedMaterial(panel,'panhard178','fr'));
+    const other=uniforms(paintedMaterial(panel,'panhard178','us'));
+    assert.ok(home.uPaintMix.value<.5);
+    assert.equal(other.uPaintMix.value,.96);
+    assert.equal(other.uPaintColor.value.getHex(),liveries.us);
+});

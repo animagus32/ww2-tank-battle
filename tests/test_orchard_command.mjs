@@ -46,7 +46,7 @@ test('only spotted enemies can receive an attack order and lost contacts keep th
     assert.equal(p.order.kind,'hold');
 });
 test('each map supports finite waves with a paused and restorable interval, ending on the final clear',()=>{
-    for(const map of ['town','station','quayside','windmill','airfield','yanxi']){
+    for(const map of ['town','station','quayside','airfield','yanxi']){
         for(const [mode,total] of [['defense',6],['elimination',5]]){
             const s=mission(mode,map);
             for(let wave=1;wave<=total;wave++){

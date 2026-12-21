@@ -12,7 +12,6 @@ import {prepareNavigation} from '../lib/orchard-path.mjs';
 import {getMap,mapList,loadBoard} from '../lib/orchard-maps.mjs';
 import {buildingSites} from '../lib/orchard-skirmish-sites.mjs';
 import {landMotion} from '../lib/orchard-land-motion.mjs';
-import {batchStaticLand} from '../lib/orchard-land-batches.mjs';
 import {dressSkirmish} from '../lib/orchard-skirmish-detail.mjs';
 
 test('each skirmish shows three distinct low landmark views before approaching the player',async()=>{
@@ -116,25 +115,6 @@ test('arrival uses the unobstructed side and eases to the live chase position, a
         assert.ok(Math.abs((end.target[i]-end.eye[i])/120-aimDir[k])<1e-9);
     }
     assert.equal(end.fov,49);
-});
-
-test('mill sails keep their pivot through batching and return to the same pose after a seek',()=>{
-    const root=new T.Group(),pivot=new T.Group();
-    pivot.userData.millSails=true;
-    pivot.position.set(0,14.8,-14.57);
-    const sail=new T.Mesh(new T.PlaneGeometry(1,7),new T.MeshStandardMaterial());
-    root.add(pivot,sail.clone());
-    pivot.add(sail);
-    batchStaticLand(root);
-    assert.equal(sail.parent,pivot);
-    const update=landMotion(root,{id:'windmill'});
-    update(2);
-    const start=pivot.rotation.z;
-    update(5);
-    assert.ok(pivot.rotation.z<start);
-    update(2);
-    assert.equal(pivot.rotation.z,start);
-    assert.deepEqual(pivot.position.toArray(),[0,14.8,-14.57]);
 });
 
 test('striped sleeves remain attached and move together without accumulating offsets',()=>{

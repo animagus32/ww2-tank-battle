@@ -81,7 +81,7 @@ def panhard_parts(obj, data):
     points, faces = data[:2]
     parent = obj.parent.name
     if parent == 'polySurface115':
-        # The spare tire belongs to the body.
+        # Measure the entire original body (including the rear bundle) before replacing fittings.
         yield 'hull', np.arange(len(faces))
         return
     for indices in connected_parts(points, faces):
@@ -140,6 +140,7 @@ def build(key, source, rig, length, classify, forward_axis, centerline, mount_sr
     slide = empty('Recoil', turret, slide=True)
     wheels = [g for g in groups if g.startswith('wheel')]
     assert len(wheels) == wheel_count, wheels
+    axles = []
     for group, materials in groups.items():
         lo, hi = bounds[group]
         parent, origin = body, np.zeros(3)
@@ -150,9 +151,17 @@ def build(key, source, rig, length, classify, forward_axis, centerline, mount_sr
             parent = empty(group, body, rollingRadius=(hi[2] - lo[2]) * scale / 2,
                            wheelSide=-1 if origin[1] > 0 else 1)
             parent.location = origin
+            axles.append(parent)
+            if key == 'panhard178':
+                continue  # Preserve the measured centres and replace the wheel meshes below.
         for material, pieces in materials.items():
             # Transform the shared vertex arrays once for each source mesh.
             normalized = [((p - center) * scale, f, n, uv, ids) for p, f, n, uv, ids in pieces]
+            if key == 'panhard178' and group == 'hull':
+                from panhard_detail import keep_hull
+                normalized = list(keep_hull(material.name, normalized))
+                if not normalized:
+                    continue
             rebuild(group + ' ' + material.name, normalized, parent, origin, material)
 
     gun_points = np.concatenate([p[f[ids]].reshape(-1, 3) for pieces in groups['gun'].values()
@@ -164,6 +173,10 @@ def build(key, source, rig, length, classify, forward_axis, centerline, mount_sr
           'hull', ((hull_hi - center) * scale).round(3),
           'turret', ((bounds['turret'][1] - center) * scale).round(3), flush=True)
     bpy.data.batch_remove(imported)
+    if key == 'panhard178':
+        from panhard_detail import finish_panhard
+        finish_panhard(root, body, turret, slide, axles)
+        bpy.ops.wm.save_as_mainfile(filepath=str(HERE / 'Panhard-178.blend'), compress=True)
     bpy.ops.export_scene.gltf(filepath=str(ROOT / 'runtime/bocage/tanks' / (key + '.glb')),
                               export_format='GLB', export_extras=True, export_animations=False)
     runpy.run_path(str(HERE / 'garage_portraits.py'), run_name='__main__')

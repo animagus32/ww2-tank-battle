@@ -169,23 +169,11 @@ rtk node --input-type=module -e "import {optimizeLandscape} from './tools/blende
 
 [District overview](review/quayside-overview.webp) · [Church bend](review/quayside-church.webp) · [Market street](review/quayside-market.webp) · [Warehouse frontage](review/quayside-warehouse.webp) · [Matching WebGL views, previous layout on the left and new layout on the right](review/quayside-comparison.webp)
 
-## Windmill Hill
-
-A fictional summer map in the style of a painted animation background. The closed Forma solids in `windmill/village.forma` supply the mill, four lattice sails, farm buildings, aqueduct, trees and sunflowers. The builder places those parts in metres and samples the same geometry for vehicle contact and arch clearance. It also paints the driving surface from the road splines.
-
-Thirteen grass banks follow alternating shoulders of the two outer farm lanes. Taller hawthorn hides the next field at vehicle height, while lower stretches frame the mill and aqueduct. The northern sunflower field and two smaller plots south of the bridge each have grass tracks through the crop, with two crossings on each lane. Angoville’s contrast between open farmland and hedged boundaries informed the layout. [Angoville map](https://coh1stats.com/wiki/maps/angoville-2p)
-
-The [field-edge builder](windmill/field_edges.py) bakes the banks and dense hedge cores into the half-metre obstacle grid. Flower placement, fence openings, minimap paths and ground paint share the same crossing mask. [Before and after in the game](review/windmill-field-edges.webp)
-
-```sh
-uv run tools/blender/bocage/windmill/build.py
-```
-
 ## Wheeled scout cars
 
 The M8 adapts Ivon852’s Minecraft-style model under CC BY-SA 4.0. The Sd.Kfz. 222 adapts Ravrt’s low-poly model under CC BY 4.0. Save the official GLBs as `参考模型/Sketchfab-坦克/m8-greyhound.glb` and `sdkfz-222.glb` in the same directory. The script rescales the models, embeds textures, batches static geometry and rigs each turret, recoiling gun and wheel. [Original M8](https://sketchfab.com/3d-models/m8-greyhound-for-minecraft-bedrock-ccf2cc04e0734e02b3bff05e5208dee9) · [Original Sd.Kfz. 222](https://sketchfab.com/3d-models/free-sdkfz222-7aefaad84f8d4b6488117a66b97cbfe8)
 
-The British Humber Mk IV uses Dominik Biały’s textured model. The French Panhard 178 uses dailidgleb’s low-poly model with flat-colour materials. Both retain CC BY 4.0. Save the originals in the same source directory as `humber-iv.glb` and `panhard-178.glb`. Each faction has a two-car scout patrol in the game. [Humber Mk IV](https://sketchfab.com/3d-models/humber-armoured-car-game-ready-asset-0d68b9291c704de5b340f9d39659a1f7) · [Panhard 178](https://sketchfab.com/3d-models/panhard-amd-178-low-poly-armored-car-bc5f11235f484d67993a9b0f864a69fa)
+The British Humber Mk IV uses Dominik Biały’s textured model. The French Panhard 178 builds on dailidgleb’s model. The [detail script](panhard_detail.py) adds field camouflage, treaded tyres and fittings. The spare shares the wheel mesh and stays fixed to the hull. Both retain CC BY 4.0. Save the originals in the same source directory as `humber-iv.glb` and `panhard-178.glb`. Each faction has a two-car scout patrol in the game. [Humber Mk IV](https://sketchfab.com/3d-models/humber-armoured-car-game-ready-asset-0d68b9291c704de5b340f9d39659a1f7) · [Panhard 178](https://sketchfab.com/3d-models/panhard-amd-178-low-poly-armored-car-bc5f11235f484d67993a9b0f864a69fa)
 
 Rebuild the GLBs and garage portraits from the repository root.
 
@@ -229,9 +217,9 @@ WebGL views from the finished map · [Overview](review/airfield-overview.webp) �
 
 | Element | Grass Airfield | Use elsewhere |
 | --- | --- | --- |
-| Ground and routes | Mown runway, gravel apron, two windsocks, white edge boards and a curved service road | Windmill Hill has two worn wheel paths and a broken grassy crown along the bends of its two outer farm lanes. |
+| Ground and routes | Mown runway, gravel apron, two windsocks, white edge boards and a curved service road | — |
 | Banks and vegetation | Sixteen sculpted banks, four stretches of layered hawthorn, verge grasses, daisies and distant trees | In Normandy Town the same branch atlas grows along four orchard walls. The foliage tapers before the gateposts. |
-| Buildings | ElectricLeo’s J and T2 hangars, a glazed watch office with outside stairs, seven arched workshops and two timber service huts | The town, station, market and hill retain their own architectural landmarks. |
+| Buildings | ElectricLeo’s J and T2 hangars, a glazed watch office with outside stairs, seven arched workshops and two timber service huts | The town, station and market retain their own architectural landmarks. |
 | Aircraft and yard furniture | A chocked liaison aircraft, three dispersal bays with stores trailers, braced cases and hooped drums | The railway platform and freight yards have slatted cases with dispatch labels. The canal warehouses mix larger, numbered consignments with timber and barrels. |
 
-The two freight districts share the [packing-case geometry](freight.py). The orchard edge uses the [hawthorn branches](airfield_hedges.py), and the [farm-lane painter](windmill/landscape.py) follows the same splines as the road mask. [Four-map comparison](review/map-detail-comparison.webp)
+The two freight districts share the [packing-case geometry](freight.py). The orchard edge uses the [hawthorn branches](airfield_hedges.py).

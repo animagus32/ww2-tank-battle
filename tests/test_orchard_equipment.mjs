@@ -111,7 +111,7 @@ test('faction changes preserve custom team sizes and the selected seat on every 
 });
 
 test('blocked reserves wait until a site is free and the final wave respects the enemy lineup cap',()=>{
-    const s=createGame(82,{friendlyFaction:'fr',friendly:['panhard178','panhard178'],enemy:['sdkfz222']},'veteran','windmill','elimination');
+    const s=createGame(82,{friendlyFaction:'fr',friendly:['panhard178','panhard178'],enemy:['sdkfz222']},'veteran','station','elimination');
     beginGame(s);s.enemies=[];
     s.mission.wave=s.mission.total;
     s.respawns.push({at:0,friendly:false,player:false,type:'sdkfz222',lives:0,fullArmor:true});
@@ -125,7 +125,7 @@ test('blocked reserves wait until a site is free and the final wave respects the
 });
 
 test('a due points-match reinforcement fills an existing vacancy from the selected pool',()=>{
-    const s=createGame(5,{friendlyFaction:'fr',friendly:['panhard178'],enemy:['sdkfz222']},'veteran','windmill','respawn');
+    const s=createGame(5,{friendlyFaction:'fr',friendly:['panhard178'],enemy:['sdkfz222']},'veteran','station','respawn');
     beginGame(s);s.enemies=[];s.time=s.waves.nextAt;
     s.respawns.push({type:'sdkfz222',friendly:false,at:s.time+10,lives:2});
     stepGame(s);

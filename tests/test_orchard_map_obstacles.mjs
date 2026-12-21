@@ -10,7 +10,6 @@ import vehicles from '../lib/orchard-vehicles.json' with {type:'json'};
 const sites={
     town:['fence-3-0','case-1',-72,52],
     quayside:['fence-0','case-0',-78,25],
-    windmill:['fence-2-0','case-1',-30,37.5],
     airfield:['fence-0','case-0',0,28]
 };
 const roster={mixed:true,friendly:['panzer4','t34'],enemy:['sherman']};
@@ -60,8 +59,8 @@ for(const [id,[panel,crate,x,z]] of Object.entries(sites)){
 }
 
 test('straddling a seam opens both touched panels and leaves the rest standing',()=>{
-    const s=createGame(77,roster,'normal','windmill','classic');
-    const panels=maps.windmill.board.gates.slice(0,3);
+    const s=createGame(77,roster,'normal','town','classic');
+    const panels=maps.town.board.gates.slice(0,3);
     const [a,b]=panels;
     Object.assign(s.player,{x:(a.x+b.x)/2+a.s*4,z:(a.z+b.z)/2-a.c*4,angle:a.angle+Math.PI/2});
     beginGame(s);

@@ -41,19 +41,6 @@ class OrchardSequenceTest(unittest.TestCase):
             self.assertEqual((magic, version, kind), (b'glTF', 2, b'JSON'))
             return json.loads(stream.read(length))
 
-    def test_windmill_has_a_separate_axle_and_smooth_hill_normals(self):
-        glb = self.read_glb('drive-windmill.glb')
-        nodes = glb['nodes']
-        axle, = (node for node in nodes if node.get('extras', {}).get('millSails'))
-        self.assertAlmostEqual(axle['matrix'][14], -14.57, places=3)
-        self.assertEqual(len(axle['children']), 3)
-        for child in axle['children']:
-            self.assertTrue(nodes[child]['name'].startswith('Sails '))
-        field = next(node for node in nodes if node.get('name') == 'Painted pastures')
-        attributes = glb['meshes'][field['mesh']]['primitives'][0]['attributes']
-        self.assertEqual(glb['accessors'][attributes['POSITION']]['count'],
-                         glb['accessors'][attributes['NORMAL']]['count'])
-
     def test_yanxi_keeps_the_ink_layers_and_original_sign_strokes(self):
         data = self.read_glb('drive-yanxi.glb')
         materials = {m['name']: m for m in data['materials']}
@@ -106,16 +93,30 @@ class OrchardSequenceTest(unittest.TestCase):
                 author, uid = artist_sources[key]
                 self.assertIn(author, tank['extras']['author'])
                 self.assertTrue(tank['extras']['source'].endswith(uid))
+                self.assertTrue(glb.get('textures'))
                 if key == 'panhard178':
-                    self.assertGreater(len(glb['materials']), 5)  # Artist's flat-colour palette.
-                else:
-                    self.assertTrue(glb.get('textures'))
+                    self.assertGreater(len(glb['materials']), 5)
+                    paint = next(m for m in glb['materials'] if m['name'] == 'main')
+                    self.assertIn('baseColorTexture', paint['pbrMetallicRoughness'])
+                    # The fixed spare shares the casing, but never inherits axle rotation.
+                    hull, = (n for n in parts if 'suspensionId' in n.get('extras', {}))
+                    axles = [n for n in parts if 'rollingRadius' in n.get('extras', {})]
+                    wheel_mesh, = {nodes[i]['mesh'] for n in axles for i in n['children']}
+                    self.assertEqual(sum(nodes[i].get('mesh') == wheel_mesh for i in hull['children']), 1)
+                    for axle in axles:
+                        self.assertAlmostEqual(axle['translation'][1], axle['extras']['rollingRadius'], places=5)
             self.assertTrue(tank['extras']['source'].startswith(('https://sketchfab.com/3d-models/', 'https://tankmuseum.org/', 'https://americangimuseum.org/', 'https://www.americanheritagemuseum.org/', 'https://www.oorlogsmuseum.nl/')))
             for prop in ('slide', 'turretId', 'suspensionId'):
                 self.assertEqual(sum(prop in n.get('extras', {}) for n in parts), 1)
             turret = next(n for n in parts if 'turretId' in n.get('extras', {}))
             slide = next(n for n in subtree(turret) if n.get('extras', {}).get('slide'))
             self.assertTrue(any('mesh' in n for n in subtree(slide)))
+            if key == 'panhard178':
+                self.assertAlmostEqual(turret['translation'][0], vehicles[key]['mount'], places=3)
+                muzzle = max(glb['accessors'][p['attributes']['POSITION']]['max'][0]
+                             for n in subtree(slide) if 'mesh' in n
+                             for p in glb['meshes'][n['mesh']]['primitives'])
+                self.assertAlmostEqual(muzzle, vehicles[key]['tipX'], places=3)
             self.assertTrue(any('rollingRadius' in n.get('extras', {}) for n in parts))
             belts = [n for n in subtree(tank) if 'shoePitch' in n.get('extras', {})]
             if vehicles[key].get('wheels'):
@@ -256,7 +257,7 @@ class StationMapTest(unittest.TestCase):
 
     def test_loose_wood_in_each_landscape_matches_the_driving_surface(self):
         art = Path(__file__).resolve().parents[1] / 'runtime/bocage'
-        for name in ('orchard', 'quayside', 'windmill', 'airfield'):
+        for name in ('orchard', 'quayside', 'airfield'):
             with self.subTest(name=name):
                 source = (art / f'{name}-ground.mjs').read_text()
                 data = json.loads(source.split('=', 1)[1].rstrip().rstrip(';'))

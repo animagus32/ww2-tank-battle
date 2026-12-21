@@ -11,12 +11,11 @@ import {stepDestruction,triggerSite} from '../lib/orchard-destruction.mjs';
 import {bindTownDestruction} from '../lib/orchard-land.mjs';
 import {batchStaticLand} from '../lib/orchard-land-batches.mjs';
 import {dressSkirmish} from '../lib/orchard-skirmish-detail.mjs';
-import {landMotion} from '../lib/orchard-land-motion.mjs';
 import {debrisLimit} from '../lib/orchard-debris.mjs';
 import {findRoute} from '../lib/orchard-path.mjs';
 import vehicles from '../lib/orchard-vehicles.json' with {type:'json'};
 
-const counts={town:30,station:34,quayside:218,windmill:11,airfield:24,yanxi:35};
+const counts={town:30,station:34,quayside:218,airfield:24,yanxi:35};
 const buildings=board=>townSites(board).all.filter(t=>t.building);
 const game=(map,mode='respawn')=>createGame(17,undefined,'normal',map,mode);
 function hit(s,point){
@@ -25,7 +24,7 @@ function hit(s,point){
     stepDestruction(s,1/60,first);
 }
 
-test('all four skirmish modes share staged destruction on all six maps, with isolated boards',()=>{
+test('all four skirmish modes share staged destruction on every map, with isolated boards',()=>{
     for(const {board,id} of mapList){
         const site=buildings(board).find(t=>t.kind==='house'&&board.solidAtHeight(t.x,t.z,1.5))??buildings(board)[0];
         const {x,z}=site;
@@ -122,29 +121,25 @@ test('a fallen beam blocks only its lifetime, respects occupancy and survives pa
 });
 
 test('clearing all plots keeps permanent bridges, city gates, slopes and water',()=>{
-    for(const map of ['windmill','yanxi']){
-        const s=game(map),base=boardOf(s);
-        for(const site of buildings(base))assert.ok(triggerSite(s,site.id));
-        const current=boardOf(s);
-        assert.ok(s.scenery.debris.length<=debrisLimit);
-        const checks=map==='windmill'?
-            base.props.filter(row=>row[5]==='tower'):
-            [[-34,5],[-12,-3],[3,-65],[23,36],[-48,20],[-48,5],[-50,-55]];
-        for(const [x,z] of checks){
-            for(const key of ['terrainHeight','coverHeight','roadCover','shellCoverHeight','waterAt']){
-                assert.equal(current[key]?.(x,z),base[key]?.(x,z));
-            }
-            for(const h of [1.5,5.5,10])assert.equal(current.solidAtHeight(x,z,h),base.solidAtHeight(x,z,h));
+    const s=game('yanxi'),base=boardOf(s);
+    for(const site of buildings(base))assert.ok(triggerSite(s,site.id));
+    const current=boardOf(s);
+    assert.ok(s.scenery.debris.length<=debrisLimit);
+    const checks=[[-34,5],[-12,-3],[3,-65],[23,36],[-48,20],[-48,5],[-50,-55]];
+    for(const [x,z] of checks){
+        for(const key of ['terrainHeight','coverHeight','roadCover','shellCoverHeight','waterAt']){
+            assert.equal(current[key]?.(x,z),base[key]?.(x,z));
         }
-        for(const site of buildings(base)){
-            assert.equal(current.solidAtHeight(site.x,site.z,1.5),false);
-        }
+        for(const h of [1.5,5.5,10])assert.equal(current.solidAtHeight(x,z,h),base.solidAtHeight(x,z,h));
+    }
+    for(const site of buildings(base)){
+        assert.equal(current.solidAtHeight(site.x,site.z,1.5),false);
     }
 });
 
 // Textures are irrelevant to geometry. Supply the two browser image APIs
 // while parsing the actual compressed scenery and its authored node metadata.
-test('each of the 352 registered skirmish sections produces moving geometry and resets',async t=>{
+test('each registered skirmish section produces moving geometry and resets',async t=>{
     const previous={Image:globalThis.Image,self:globalThis.self,createImageBitmap:globalThis.createImageBitmap};
     t.after(()=>Object.assign(globalThis,previous));
     globalThis.Image=class {width=1;height=1;set src(value){queueMicrotask(()=>this.onload());}};
@@ -157,23 +152,15 @@ test('each of the 352 registered skirmish sections produces moving geometry and 
         dressSkirmish(scene,board);
         const view=bindTownDestruction(scene,board,false);
         batchStaticLand(scene,view.bindInstance);
-        const animate=landMotion(scene,board),axle=scene.children.find(n=>n.userData.millSails);
         const count=scene.children.length,sites=buildings(board);
         assert.equal(sites.length,counts[id]);
         for(const site of sites){
             const s=game(id),d=s.scenery.destruction;
             s.time=1;
-            const mill=axle&&site.plot===0;
-            if(mill)animate(1,d);
             hit(s,site);
             assert.equal(s.events[0].siteId,site.id);
             if(!d.objects[site.id].down){
                 assert.ok(view.update(s,1.4));
-                if(mill){
-                    const angle=axle.rotation.z;
-                    animate(2,d);
-                    assert.equal(angle,axle.rotation.z);
-                }
                 s.time=2;
                 hit(s,site);
             }
@@ -190,7 +177,6 @@ test('each of the 352 registered skirmish sections produces moving geometry and 
             assert.ok(pos.version>version);
             view.clear();
             assert.equal(scene.children.length,count);
-            if(mill)assert.ok(axle.children.every(m=>m.visible));
         }
         view.dispose();
     }

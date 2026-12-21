@@ -322,18 +322,18 @@ test('driving is hull relative, reverse retraces the road, and pause freezes the
     pauseGame(s);const frozen=JSON.stringify(s);
     stepGame(s,{drive:1,fire:true});assert.equal(JSON.stringify(s),frozen);
 });
-test('crossing Windmill Hill changes speed and distance with the direction of travel',()=>{
-    function driveFrom(x,throttle){
-        const s=classicGame(147,'panzer4','normal','windmill'),p=s.player;
+test('the western approach to town slows uphill travel and speeds downhill travel',()=>{
+    function driveFrom(angle,throttle){
+        const x=-70,s=classicGame(147,'panzer4','normal','town'),p=s.player;
         const drive=vehicles[p.type].drive;
         const speed=throttle*(throttle>0?drive.forwardKmh:drive.reverseKmh)/3.6;
-        Object.assign(p,{x,z:0,angle:0,speed});
+        Object.assign(p,{x,z:0,angle,speed});
         beginGame(s);advance(s,30,()=>({drive:throttle}));
         return {speed:Math.abs(p.speed),distance:Math.abs(p.x-x)};
     }
-    // The east-west road climbs toward the centre from both sides.
+    // The road climbs east here. Test both gears from the same position.
     for(const throttle of [1,-1]){
-        const uphill=driveFrom(-40*throttle,throttle),downhill=driveFrom(40*throttle,throttle);
+        const uphill=driveFrom(throttle>0?0:Math.PI,throttle),downhill=driveFrom(throttle>0?Math.PI:0,throttle);
         const flatSpeed=(throttle>0?vehicles.panzer4.drive.forwardKmh:vehicles.panzer4.drive.reverseKmh)/3.6;
         assert.ok(uphill.speed<flatSpeed && downhill.speed>flatSpeed);
         assert.ok(uphill.distance<flatSpeed*.5 && downhill.distance>flatSpeed*.5);

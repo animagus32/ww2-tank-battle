@@ -169,23 +169,11 @@ rtk node --input-type=module -e "import {optimizeLandscape} from './tools/blende
 
 [城区鸟瞰](review/quayside-overview.webp) · [教堂弯道](review/quayside-church.webp) · [集市街面](review/quayside-market.webp) · [仓库断面](review/quayside-warehouse.webp) · [同机位实机对照，左为旧版、右为重制版](review/quayside-comparison.webp)
 
-## 风车丘陵
-
-这是一张虚构的夏日地图，美术参考手绘动画背景。`windmill/village.forma` 中的封闭实体组成风车、四扇格栅风帆、农舍、石拱桥、树木和向日葵。构建脚本以米为单位布置模型，从同一份几何体采样车体碰撞与桥洞净空，并按道路曲线绘制地面。
-
-两条外围田间路旁共有 13 段草坡，轮流靠向路的内外侧。高处的山楂篱在车身高度遮住相邻田块，低处能望见风车和石拱桥。北侧向日葵田和桥南两块小花田都留出了带浅车辙的草道，两条田间路各有两处横穿口。布局参考了昂戈维尔开阔农田与树篱边界之间的疏密变化。[昂戈维尔地图](https://coh1stats.com/wiki/maps/angoville-2p)
-
-[田埂建模脚本](windmill/field_edges.py)把土坡和密篱主体采样到半米碰撞网格。花行、木栅缺口、小地图道路和地表车辙共用横穿口的位置。[游戏内同机位前后对照](review/windmill-field-edges.webp)
-
-```sh
-uv run tools/blender/bocage/windmill/build.py
-```
-
 ## 轮式侦察车
 
 M8 灰狗使用 Ivon852 的方块风格模型，适配版沿用 CC BY-SA 4.0。Sd.Kfz. 222 使用 Ravrt 的低多边形模型，采用 CC BY 4.0。将官方 GLB 分别保存为 `参考模型/Sketchfab-坦克/m8-greyhound.glb` 和同目录的 `sdkfz-222.glb`。脚本统一比例、嵌入贴图并合并静态网格，再绑定炮塔、主炮后座和各车轮。 [M8 原作](https://sketchfab.com/3d-models/m8-greyhound-for-minecraft-bedrock-ccf2cc04e0734e02b3bff05e5208dee9) · [Sd.Kfz. 222 原作](https://sketchfab.com/3d-models/free-sdkfz222-7aefaad84f8d4b6488117a66b97cbfe8)
 
-英军亨伯 Mk IV 使用 Dominik Biały 的贴图模型，法军潘哈德 178 使用 dailidgleb 的分色低多边形模型，两者均采用 CC BY 4.0。将两份 GLB 放在同一原件目录，分别命名为 `humber-iv.glb` 和 `panhard-178.glb`。两个阵营可各自组成双车侦察队。 [亨伯 Mk IV](https://sketchfab.com/3d-models/humber-armoured-car-game-ready-asset-0d68b9291c704de5b340f9d39659a1f7) · [潘哈德 178](https://sketchfab.com/3d-models/panhard-amd-178-low-poly-armored-car-bc5f11235f484d67993a9b0f864a69fa)
+英军亨伯 Mk IV 使用 Dominik Biały 的贴图模型，法军潘哈德 178 以 dailidgleb 的模型为基础，[精修脚本](panhard_detail.py)增加了迷彩、胎纹与车身附件。备胎与行驶轮共用网格，固定在车体侧面。两者均采用 CC BY 4.0。将两份 GLB 放在同一原件目录，分别命名为 `humber-iv.glb` 和 `panhard-178.glb`。两个阵营可各自组成双车侦察队。 [亨伯 Mk IV](https://sketchfab.com/3d-models/humber-armoured-car-game-ready-asset-0d68b9291c704de5b340f9d39659a1f7) · [潘哈德 178](https://sketchfab.com/3d-models/panhard-amd-178-low-poly-armored-car-bc5f11235f484d67993a9b0f864a69fa)
 
 在项目根目录重建 GLB 与车库缩略图。
 
@@ -229,9 +217,9 @@ rtk node --input-type=module -e "import {optimizeLandscape} from './tools/blende
 
 | 元素 | 草地野战机场已有内容 | 其他地图中的用法 |
 | --- | --- | --- |
-| 地面与道路 | 有割草色差的跑道、碎石停机坪、两端的风向袋、白色木标、弧形勤务路 | 风车丘陵两条外围田间路顺着弯道压出双车辙，辙间露出宽窄不一、时断时续的草脊。 |
+| 地面与道路 | 有割草色差的跑道、碎石停机坪、两端的风向袋、白色木标、弧形勤务路 | — |
 | 土坡与植被 | 16 段起伏土坡、4 段枝叶交叠的山楂篱、路肩草、雏菊和远处树线 | 诺曼底小镇的四段果园石墙共用机场的山楂枝叶贴图，树冠在门柱前逐渐压低、收住。 |
-| 建筑 | ElectricLeo 的 J 型和 T2 型机库，带玻璃观察室和室外楼梯的控制塔，7 座拱顶工棚、2 座木板勤务房 | 另外四图各有自己的建筑地标，包括小镇教堂、铁路货棚、河岸仓库和山丘风车。 |
+| 建筑 | ElectricLeo 的 J 型和 T2 型机库，带玻璃观察室和室外楼梯的控制塔，7 座拱顶工棚、2 座木板勤务房 | 小镇、站场和集市各有建筑地标，包括教堂、货棚和河岸仓库。 |
 | 飞机与勤务道具 | 带轮挡的高翼联络机、3 个带物资拖车的分散停机位、斜撑木箱和箍带油桶 | 铁路装卸台和货场使用带托运标签的板条箱，河岸仓库把成批编号的大箱与木料、桶货混放。 |
 
-站场和码头共用[货箱模型生成脚本](freight.py)。果园墙边使用[山楂枝叶生成脚本](airfield_hedges.py)，[田间路面绘制脚本](windmill/landscape.py)沿道路通行网格的同一条曲线绘制车辙。[四图调整前后对照](review/map-detail-comparison.webp)
+站场和码头共用[货箱模型生成脚本](freight.py)。果园墙边使用[山楂枝叶生成脚本](airfield_hedges.py)。

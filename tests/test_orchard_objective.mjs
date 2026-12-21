@@ -102,7 +102,7 @@ test('the elimination match keeps the old rules',()=>{
 });
 
 test('veterans enter and hold each capture zone during the friendly respawn delay',()=>{
-    for(const map of ['town','station','quayside','windmill','airfield','yanxi']){
+    for(const map of ['town','station','quayside','airfield','yanxi']){
         const s=createGame(9,'sherman','veteran',map);
         const runner=s.enemies[0];s.enemies=[runner];s.player.hp=0;s.allies=[];
         const [x0,z0,x1]=s.objective.zone;
