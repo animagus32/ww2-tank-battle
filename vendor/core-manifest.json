@@ -1,6 +1,6 @@
 {
   "core_repo": "ww2-fleet-core",
-  "core_version": "54110c75ebb0125f30b1cbba3ed37cf72306985a",
+  "core_version": "7bacbd1b8c1ee16c29189767c5d4fdbff8687cbd",
   "files": {
     "lib/fleet-exhibit/model_pick.js": {
       "sha256": "fc9c5e17b3ca404aae28fbc414cb6db32e112b153220c402182bea3287fc394d",
@@ -37,6 +37,14 @@
     "runtime/vendor/meshoptimizer.LICENSE": {
       "sha256": "e4a26033e3551fb2722888949fbb41e77aee628e8e8f04dcffeee301aa7e5634",
       "bytes": 1079
+    },
+    "runtime/vendor/peerjs-1.5.5.min.js": {
+      "sha256": "95f57b9e94e1b96c829145b3f3ef0d04b332c9bda0567e144bed70d13712e3d0",
+      "bytes": 86909
+    },
+    "runtime/vendor/peerjs.LICENSE": {
+      "sha256": "8e696b5a1117cd85d6a3a0d002cc6d7788a43eb5079544b2286bd694c3fa84d4",
+      "bytes": 6870
     },
     "runtime/vendor/three.LICENSE": {
       "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601",

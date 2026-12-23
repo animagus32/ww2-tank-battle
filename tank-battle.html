@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>钢铁对决 · 三维坦克对战</title><link rel="icon" href="data:,"><link rel="stylesheet" href="lib/orchard-game.css"><link rel="stylesheet" href="lib/i18n/language.css">
+    <link rel="stylesheet" href="lib/orchard-net.css">
     <script type="module" src="lib/orchard-garage.mjs"></script>
     <script type="module" src="lib/i18n/page.mjs"></script>
 </head>
@@ -78,11 +79,50 @@
 <div class="title-actions">
 <button type="button" id="enter-lobby" class="btn-primary">进入战备 →</button>
 <button type="button" id="quick-start" class="btn-secondary" disabled>正在装载…</button>
+<button type="button" id="duo-open" class="btn-secondary" hidden translate="no">双人联机</button>
 <button type="button" class="btn-secondary" data-free-drive disabled hidden>自由驾驶</button>
 </div>
 </div>
 <div class="title-orbit-hint" aria-hidden="true">拖动画面环视战场</div>
 </section>
+
+<dialog id="duo-room" translate="no" aria-labelledby="duo-title">
+<div class="duo-head">
+<div><small>IRON DUEL　/　02</small><h2 id="duo-title" data-en="Play with a friend">双人联机</h2></div>
+<button type="button" class="ghost-btn" id="duo-close" data-en="Back">返回</button>
+</div>
+<div id="duo-menu">
+<button type="button" class="btn-primary" id="duo-create" data-en="Create a room">创建房间</button>
+<form id="duo-join">
+<label for="duo-code" data-en="Join a friend with a six-digit room code">输入好友的六位房间号</label>
+<div class="duo-row"><input id="duo-code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off" required pattern="[0-9]{6}">
+<button type="submit" class="btn-secondary" data-en="Join room">加入房间</button></div>
+</form>
+<p data-en="Only invite people you trust. PeerJS Cloud introduces the two browsers. A direct connection can reveal your IP address to the other player. No relay is used.">仅与信任的好友联机。PeerJS 公共服务协助双方建立直连，对方可能看到你的 IP 地址。无中继服务。</p>
+</div>
+<div id="duo-setup" hidden>
+<div class="duo-row duo-invite">
+<div><small data-en="ROOM CODE">房间号</small><strong id="duo-number"></strong></div>
+<button type="button" id="duo-copy" class="ghost-btn" data-en="Copy invite link">复制邀请链接</button>
+</div>
+<input id="duo-link" readonly hidden aria-label="邀请链接">
+<div class="duo-grid">
+<label><span data-en="Battlefield">战场</span><select id="duo-map"></select></label>
+<label><span data-en="Match type">玩法</span><select id="duo-mode">
+<option value="duel" data-en="Duel · 1v1">真人单挑 · 1v1</option>
+<option value="teams" data-en="With AI · 6v6">带队对抗 · 6v6</option>
+<option value="coop" data-en="Co-op · 2 vs 4 AI">双人合作 · 2 对 4 AI</option>
+</select></label>
+</div>
+<div id="duo-seats" class="duo-grid">
+<label><b id="duo-host-label"></b><img alt="" id="duo-host-img"><select id="duo-host"></select></label>
+<label><b id="duo-guest-label"></b><img alt="" id="duo-guest-img"><select id="duo-guest"></select></label>
+</div>
+<p id="duo-rules"></p>
+<button type="button" class="btn-primary" id="duo-action"></button>
+</div>
+<div id="duo-status" role="status" aria-live="polite"></div>
+</dialog>
 
 <section id="lobby-overlay" class="lobby-overlay" hidden aria-label="战备配置">
 <div class="showcase-badge" aria-live="polite">
@@ -196,6 +236,7 @@
 
 <div id="battle-hud-top" class="battle-hud-top" aria-label="战局仪表">
 <span class="phase-pill"><i class="lamp"></i> <strong id="phase">准备入场</strong></span>
+<span id="duo-ping" translate="no" hidden></span>
 <div class="hud-stat"><small>我方存活</small><b id="friends">3 / 3</b></div>
 <div id="score-track" hidden><small>积分 · 目标 <b id="score-goal">3000</b></small><div class="score-bar"><i id="score-fill-friendly"></i><i id="score-fill-enemy"></i></div><b id="score-split">0 : 0</b></div>
 <strong id="mission-status" hidden></strong>
@@ -264,6 +305,7 @@
 <div class="modal-card">
 <small>PAUSE · 战局暂停</small>
 <h2>对战已暂停</h2>
+<p id="duo-reconnect" translate="no" hidden></p>
 <div class="modal-section match-level">
 <span>敌军难度</span>
 <div id="pause-difficulty-pills" class="pill-group" role="radiogroup" aria-label="调整敌军难度"></div>
@@ -271,6 +313,7 @@
 <div class="modal-section"><label class="graphics-quality"><span>画质</span><select data-graphics-quality></select></label></div>
 <div class="modal-actions">
 <button type="button" id="resume-btn" class="btn-primary">继续对战</button>
+<button type="button" class="duo-leave" translate="no">退出联机</button>
 <button type="button" id="restart" disabled>重新开局</button>
 <button type="button" id="edit-roster" disabled title="返回编组面板调整双方坦克">调整阵营与编组</button>
 <div class="modal-subactions">
@@ -290,6 +333,7 @@
 <div id="result-zones" class="result-zones" hidden aria-label="命中部位分布"></div>
 <div class="modal-actions">
 <button type="button" id="result-rematch" class="btn-primary">再战一局</button>
+<button type="button" class="duo-leave" translate="no">退出联机</button>
 <button type="button" id="result-lobby">调整阵营与模式</button>
 <button type="button" id="result-title-btn" class="ghost-btn">返回封面</button>
 </div>
