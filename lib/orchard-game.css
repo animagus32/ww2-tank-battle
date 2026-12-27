@@ -580,22 +580,39 @@ body:not(.free-drive) .vehicle-stat>b{font-size:11px}
 #command-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 #command-panel{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:7;width:max-content;max-width:calc(100% - 20px);padding:10px 12px;background:var(--glass-strong);border:1px solid var(--border-soft);border-radius:5px}
 .command-head,#command-cards{display:flex;align-items:center;gap:6px}
-.command-head strong{font-size:13px;color:var(--gold);margin-right:auto}
+.command-head strong{font-size:13px;color:var(--gold);margin-right:auto;white-space:nowrap}
+#command-count{margin-left:6px;color:#bbdcca;font:600 12px ui-monospace,monospace;letter-spacing:-.04em}
 #command-panel button{border:1px solid #586859;background:#223228;border-radius:3px;padding:5px 8px;font-size:12px}
 #command-panel button[aria-pressed=true]{border-color:var(--mint);background:#314e41}
+#command-panel button:hover:not(:disabled){background:#3b5143;border-color:#dfca94}
+.command-head{flex-wrap:wrap}
+.command-head kbd,#command-cards kbd{padding:1px 4px;border:1px solid #a4b6986b;border-radius:3px;color:var(--gold);background:#0c1512b3;font:600 10px/1.1 ui-monospace,monospace}
+#command-panel .command-head button[aria-pressed=true]{color:#ffe8af;border-color:var(--gold);background:#544627}
 #command-cards{margin:7px 0;overflow:auto}
-#command-cards button{display:grid;gap:2px;text-align:left;flex:1;white-space:nowrap}
+#command-cards button{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;flex:1;white-space:nowrap;justify-items:center}
+#command-cards :is(img,canvas){grid-row:1;display:block;width:76px;height:28px;object-fit:contain}
+#command-cards i{grid-row:4;width:100%;height:3px;margin-top:2px;background:linear-gradient(to right,var(--mint) var(--health),#54443a var(--health))}
+#command-cards kbd{position:absolute;top:3px;left:3px;max-width:calc(100% - 6px);white-space:normal;color:#12241c;background:var(--gold)}
+#command-cards button[aria-pressed=true]{border-color:#a0ebc9;box-shadow:inset 0 0 0 1px #a0ebc937}
+#command-cards button[aria-pressed=true] i{--mint:#9df2c9}
 #command-cards small,#command-panel>small{color:#beccbf;font-size:11px}
+#command-panel>small{text-align:center}
+.command-desktop{display:block}
+.command-groups{margin-left:12px;color:var(--gold);white-space:nowrap}
+#command-panel #command-target{color:#ffdf9e}
 #mission-status{font:600 13px/1.4 system-ui;color:var(--gold)}
 #wave-preview{position:absolute;top:calc(100% + 60px);left:50%;transform:translateX(-50%);padding:6px 12px;border:1px solid var(--border-soft);border-radius:4px;background:var(--glass-strong);color:var(--paper);font-size:13px;pointer-events:none}
 body.commanding #wave-preview{top:calc(100% + 8px)}
 #impact-note[data-kind=friendly-fire]{background:#3b211df2;color:#ffcfab;border-color:#f69a72}
 body.commanding #impact-note[data-kind=friendly-fire]{bottom:158px}
 .command-touch,body:not([data-screen=battle]) #command-panel{display:none}
-body.free-drive #command-panel :is(.command-head strong,#command-all,#command-hold,#command-drive,#command-cards,small){display:none}
+body.free-drive #command-panel :is(.command-head strong,.command-head button:not(#command-closer,#command-wider),#command-cards,small){display:none}
 body.free-drive.commanding .camera-tools{bottom:14px}
 body.commanding :is(.vehicle-hud,.skills,.touch,.reticle,.aim-cursor,.compass-wrap,#impact-note:not([data-kind=friendly-fire]),#contact,#threat-arrows,#hit-direction,#mouse-look,#camera,#redeploy){display:none!important}
 body.commanding #field[data-mode=playing]{cursor:default}
+body.commanding #field[data-intent=select]{cursor:pointer}
+body.commanding #field[data-intent=pan]{cursor:grabbing}
+body.commanding #field:is([data-intent=order],[data-intent=attack]){cursor:crosshair}
 body.commanding #command-toggle{color:var(--mint);border-color:var(--mint)}
 @media(pointer:coarse){.command-touch{display:block}.command-desktop{display:none}}
 @media(max-width:700px){#command-panel{bottom:6px;padding:6px 8px}.command-head{gap:3px}#command-panel button{padding:5px}.command-head strong{font-size:11px}}
@@ -616,7 +633,24 @@ body.commanding #command-toggle{color:var(--mint);border-color:var(--mint)}
 .mission-revive-cards:empty{display:none}
 .mission-revive-cards button{flex:1 1 auto;border:1px solid #6b7f6e;background:#203128;color:var(--paper);border-radius:3px;padding:4px 7px;font-size:11px;font-weight:600;white-space:nowrap;cursor:pointer}
 .mission-revive-cards button:hover{border-color:var(--gold);background:#2d4236;color:#fff4d0}
-@media(min-width:761px) and (max-width:1240px){body.commanding .camera-tools{bottom:146px}}
+@media(min-width:761px){
+    body.commanding:not(.free-drive) #command-panel{width:min(740px,100vw - 240px);padding:8px 10px;box-shadow:0 5px 24px #09140f52}
+    :lang(en) body.commanding:not(.free-drive) #command-panel{width:min(826px,100vw - 310px)}
+    body.commanding:not(.free-drive) .camera-tools{flex-direction:column;align-items:stretch}
+    #command-cards button{padding:4px 6px;min-width:0;width:0}
+    #command-cards :is(img,canvas){max-width:100%}
+    #command-cards small{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+}
+@media(min-width:761px) and (max-width:1650px){
+    body.commanding .battle-hud-top{left:12px;top:12px;transform:none;max-width:calc(100vw - 300px);flex-wrap:wrap;gap:4px 8px;padding:6px 10px;border-radius:8px}
+    body.commanding :is(.capture-bar,.score-bar){width:72px}
+}
+@media(min-width:761px) and (max-width:1150px){
+    body.commanding .phase-pill{display:none}
+    body.commanding .battle-hud-top{top:6px;padding:4px 7px}
+    #command-panel .command-head button{padding-inline:5px}
+    .command-head{gap:4px}
+}
 
 @media(max-width:760px){
     #mission-revive{top:128px;right:6px;width:min(224px,calc(100vw - 168px));padding:6px 8px}

@@ -259,8 +259,20 @@
 <canvas id="command-overlay" aria-hidden="true" hidden></canvas>
 <div class="battle-controls">
 <section id="command-panel" aria-label="坦克排指挥" hidden>
-<div class="command-head"><strong>坦克排指挥</strong><button type="button" id="command-all">全选</button><button type="button" id="command-hold">驻守</button><button type="button" id="command-drive">接管驾驶</button><button type="button" id="command-closer" aria-label="拉近">＋</button><button type="button" id="command-wider" aria-label="拉远">−</button></div>
-<div id="command-cards"></div><small class="command-desktop">左键选车或框选 · 右键移动或攻击 · WASD 平移 · 滚轮缩放</small><small class="command-touch">点车选择 · 点地移动 · 点敌车攻击 · 拖动平移</small>
+<div class="command-head">
+<strong>坦克排指挥 <span id="command-count"></span></strong>
+<button type="button" id="command-all">全选</button>
+<button type="button" id="command-advance" aria-pressed="false" aria-keyshortcuts="Q" title="选择目的地，途中发现敌车就停车交战"><kbd>Q</kbd> 接敌前进</button>
+<button type="button" id="command-reverse" aria-pressed="false" aria-keyshortcuts="R" title="选择目的地，倒车前往"><kbd>R</kbd> 倒车</button>
+<button type="button" id="command-hold" aria-keyshortcuts="X" title="清空后续命令，原地驻守"><kbd>X</kbd> 驻守</button>
+<button type="button" id="command-center" aria-keyshortcuts="Space" title="镜头定位到所选车辆"><kbd>空格</kbd> 居中</button>
+<button type="button" id="command-drive">接管驾驶</button>
+<button type="button" id="command-closer" aria-label="拉近">＋</button><button type="button" id="command-wider" aria-label="拉远">−</button>
+</div>
+<div id="command-cards"></div>
+<small class="command-desktop" id="command-hint">左键点选或框选 · 右键移动或集火 · 右拖定朝向 · Shift 追加命令 · WASD 平移 · 滚轮缩放<span class="command-groups">Ctrl + 1–9 编队</span></small>
+<small class="command-desktop" id="command-target" aria-live="polite" hidden></small>
+<small class="command-touch">点车选择 · 点地移动 · 点敌车攻击 · 拖动平移</small>
 </section>
 <div class="camera-tools">
 <button type="button" id="command-toggle" aria-pressed="false" aria-keyshortcuts="C"><kbd>C</kbd> <span>战术指挥</span></button>
@@ -352,7 +364,8 @@
 </div>
 <div class="manual-body">
 <div class="instructions">
-<p><b>战术指挥</b> 点击小地图可将指挥视角定位到该处。按 M 放大地图并释放鼠标。按 C 进入指挥视角，框选友车后右键下令。选中一辆友车，点「接管驾驶」或按 C 即可驾驶，移动鼠标转动炮塔，Esc 释放鼠标。</p>
+<p><b>战术指挥</b> 按 C 进入俯视角，左键点选或框选友车。右键点地移动，点敌车集火，按住 Shift 追加命令。想让正面装甲朝向敌军，就在目的地按住右键，朝敌军方向拖动，松开布阵。按 H 查看编队和镜头快捷键。</p>
+<p>按 M 放大小地图并释放鼠标。左键点小地图定位，指挥时右键可直接下令。选中一辆友车，按 C 或点「接管驾驶」即可驾驶，Esc 释放鼠标。</p>
 <p><b>分波任务</b> 分波歼灭战共五波，守城战共六波。每波清完有八秒整备。守城时敌军单独占据标记区域会消耗守备值，友军进入即可制止。守备值耗尽或全队损失即告失败。若有车损，右上角会弹出 20 秒复活提示，按 G 或倒计时结束自动复活默认推荐车辆，也可点选其他已损车辆。</p>
 <p><b>敌军波次预览</b> 分波歼灭战的默认敌军从轻装侦察逐步升级到中坦主攻，第四波加入一辆重坦，第五波由两辆重坦带领中坦出战。四车地图的敌军规模较小。守城战和自定义敌军以车库编组为末波，前几波从同阵营选用较弱的车辆。</p>
 <p><b>分波歼灭战</b> 每次整备时，存活的我方车辆各恢复最大装甲的 25%。</p>
