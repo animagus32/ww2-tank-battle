@@ -4,7 +4,9 @@ import * as T from '../runtime/vendor/fleet-three.mjs';
 import {CLOUD_SPEED, WIND, addTrauma, compassBearing, compassLabel, createRing, gust, impactWeight, shakeOffset} from '../lib/orchard-ambient.mjs';
 import {buildGrassGeometry, buildTreelineGeometry, lcg, scatterGrass, treelinePlan} from '../lib/orchard-scenery.mjs';
 import {coverHeight, fieldBounds, roadCover, terrainHeight} from '../lib/orchard-board.mjs';
-import {qualityKey, qualityPresets, renderRatio} from '../lib/orchard-quality.mjs';
+import {buildWheelLod,prepareVehicleDetail,updateVehicleDetail} from '../lib/orchard-vehicle-detail.mjs';
+import {makeTrackEffects,trackFootprint} from '../lib/orchard-treads.mjs';
+import {battleResolution, qualityKey, qualityPresets, renderRatio} from '../lib/orchard-quality.mjs';
 import {sampleTrackDust,trackSurface} from '../lib/orchard-track-dust.mjs';
 import {mapPreview,previewStepLimit,tankApproach} from '../lib/orchard-map-preview.mjs';
 import {beginGame,createGame,stepGame} from '../lib/orchard-game.mjs';
@@ -161,6 +163,205 @@ test('track dust follows the land classification and stops when the vehicle is a
     assert.deepEqual(sample(),sample());
     v.lift=.5;
     assert.equal(sample(),undefined);
+});
+
+test('track pools warm with zero draws, upload only new rings and clear pending samples on seek',()=>{
+    const scene=new T.Scene(),tracks=makeTrackEffects(scene,T,{id:'town'});
+    const [marks,clods]=scene.children;
+    const v={id:1,hp:1,x:0,z:0,angle:0,speed:5.5};
+    const stamp=()=>tracks.stamp(v,null,.1,0,()=>0,null,'stone');
+    for(const mesh of [marks,clods]){
+        assert.ok(mesh.instanceColor);
+        assert.equal(mesh.count,0);
+    }
+    const capacity=marks.instanceMatrix.count;
+    for(let i=0;i<capacity/2-1;i++)stamp();
+    tracks.update(0);
+    assert.equal(marks.count,capacity-2);
+    assert.equal(clods.count,0);
+    stamp();stamp();tracks.update(.1);
+    assert.equal(marks.count,capacity);
+    for(const attr of [marks.instanceMatrix,marks.instanceColor]){
+        const k=attr.itemSize;
+        assert.deepEqual(attr.updateRanges,[{start:(capacity-2)*k,count:2*k},{start:0,count:2*k}]);
+    }
+    const version=marks.instanceMatrix.version;
+    stamp();tracks.clear();tracks.update(0);
+    assert.equal(marks.count,0);
+    assert.equal(marks.instanceMatrix.version,version);
+    stamp();tracks.update(0);
+    assert.equal(marks.count,2);
+    assert.deepEqual(marks.instanceMatrix.updateRanges,[{start:0,count:32}]);
+});
+
+test('surviving dirt clods keep their colours after compacting expired slots',()=>{
+    const scene=new T.Scene(),tracks=makeTrackEffects(scene,T,{id:'town'});
+    const clods=scene.children[1],v={id:1,hp:1,x:0,z:0,angle:0,speed:5.5};
+    tracks.stamp(v,null,.1,0,()=>0,()=>0);
+    tracks.stamp(v,null,.1,.5,()=>0,()=>1);
+    tracks.update(.5);
+    assert.ok(clods.count>4);
+    const latest=clods.instanceColor.array.slice((clods.count-4)*3,clods.count*3);
+    tracks.update(.75);
+    assert.equal(clods.count,4);
+    assert.deepEqual(clods.instanceColor.array.slice(0,12),latest);
+    assert.deepEqual(clods.instanceMatrix.updateRanges,[{start:0,count:64}]);
+    tracks.update(1.3);
+    assert.equal(clods.count,0);
+});
+
+test('printed tracks use the rig offset and tyre or belt width',()=>{
+    const rig={spec:{halfWidth:1.6},dustTracks:[{offset:-1.25}]};
+    assert.deepEqual(trackFootprint(rig),{span:1.25,width:.72});
+    rig.spec.wheels=true;
+    assert.deepEqual(trackFootprint(rig),{span:1.25,width:.30});
+    assert.deepEqual(trackFootprint({spec:{halfWidth:1}}),{span:.82,width:.48});
+});
+
+test('far vehicles share reduced indices and preserve tread motion and the full view',()=>{
+    const geometry=new T.SphereGeometry(.5,96,48);
+    geometry.morphAttributes.position=[geometry.attributes.position.clone()];
+    geometry.morphTargetsRelative=true;
+    const original=geometry.index.array.slice();
+    function vehicle(scale){
+        const vehicle=new T.Mesh(geometry,new T.MeshBasicMaterial());
+        vehicle.scale.setScalar(scale);
+        vehicle.updateMatrixWorld();
+        const rig={vehicle,headlights:[new T.Group()]};
+        rig.detailParts=prepareVehicleDetail(rig);
+        return rig;
+    }
+    const a=vehicle(1),b=vehicle(1),large=vehicle(100);
+    updateVehicleDetail(a,8);
+    const far=a.vehicle.geometry;
+    assert.ok(far.index.count<original.length*.75);
+    assert.equal(far.attributes.position,geometry.attributes.position);
+    assert.equal(far.morphAttributes.position,geometry.morphAttributes.position);
+    assert.ok(far.morphTargetsRelative);
+    assert.equal(b.vehicle.geometry,geometry);
+    assert.equal(a.headlights[0].visible,false);
+    updateVehicleDetail(b,7);
+    assert.equal(b.vehicle.geometry,far);
+    updateVehicleDetail(large,7);
+    assert.equal(large.vehicle.geometry,geometry);
+    for(let i=0;i<far.index.count;i+=3){
+        const [a,b,c]=far.index.array.subarray(i,i+3);
+        assert.ok(a!==b&&a!==c&&b!==c&&Math.max(a,b,c)<geometry.attributes.position.count);
+    }
+    updateVehicleDetail(a,12);
+    assert.equal(a.vehicle.geometry,far);
+    updateVehicleDetail(a,Infinity);
+    assert.equal(a.vehicle.geometry,geometry);
+    assert.equal(a.headlights[0].visible,true);
+    updateVehicleDetail(a,12);
+    assert.equal(a.vehicle.geometry,geometry);
+    assert.deepEqual(geometry.index.array,original);
+});
+
+test('distant road wheels merge per material, keep their pose and follow paint changes',()=>{
+    const material=new T.MeshStandardMaterial({name:'hull'});
+    const corners=[];
+    for(const x of [-.15,.15])for(const y of [-.25,.25])for(const z of [-.1,.1])corners.push(x,y,z);
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(corners,3));
+    geometry.setAttribute('normal',new T.Float32BufferAttribute(corners.map((_,i)=>i%3===1?1:0),3));
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(new Array(16).fill(0),2));
+    const colors=new Uint8Array(8*3).fill(127);
+    geometry.setAttribute('color',new T.BufferAttribute(colors,3,true));
+    geometry.setIndex([0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,2,6,7,2,7,3,0,3,7,0,7,4,1,5,6,1,6,2]);
+    function build(){
+        const vehicle=new T.Group(),body=new T.Group();vehicle.add(body);
+        const wheels=[],panels=[];
+        for(const x of [-.5,.5]){
+            const node=new T.Group();node.position.set(x,.3,0);body.add(node);
+            const mesh=new T.Mesh(geometry,material);mesh.castShadow=true;node.add(mesh);
+            wheels.push(node);panels.push({mesh,base:material});
+        }
+        vehicle.updateMatrixWorld(true);
+        return {vehicle,body,wheels,panels};
+    }
+    const prototype={},rig=build(),lod=buildWheelLod(rig,prototype);
+    rig.wheelLod=lod;
+    assert.ok(lod);
+    assert.equal(lod.meshes.length,1);
+    assert.equal(lod.active,false);
+    const merged=lod.meshes[0];
+    assert.equal(merged.name,'Merged road wheels');
+    assert.equal(merged.parent,rig.body);
+    assert.equal(merged.castShadow,true);
+    assert.equal(merged.visible,false);
+    assert.equal(merged.geometry.attributes.position.count,16);
+    assert.equal(merged.geometry.index.count,72);
+    assert.ok(Math.abs(merged.geometry.attributes.color.getX(0)-127/255)<1e-6);
+    const box=merged.geometry.boundingBox;
+    for(const [got,want] of [[box.min.x,-.65],[box.max.x,.65],[box.min.y,.05],[box.max.y,.55],[box.min.z,-.1],[box.max.z,.1]])
+        assert.ok(Math.abs(got-want)<1e-4,`${got} differs from ${want}`);
+    for(const node of lod.nodes)assert.equal(node.children[0].castShadow,false);
+    const panel=rig.panels.find(p=>p.mesh===merged);
+    assert.ok(panel);
+    assert.equal(panel.base,material);
+    // Paint/wear swaps go through the panel list like every other hull part.
+    const painted=new T.MeshStandardMaterial({name:'painted'});
+    panel.mesh.material=painted;
+    assert.equal(merged.material,painted);
+
+    updateVehicleDetail(rig,30);
+    assert.equal(lod.active,false);
+    assert.equal(merged.visible,false);
+    assert.ok(lod.nodes.every(n=>n.visible));
+    updateVehicleDetail(rig,15);
+    assert.equal(lod.active,true);
+    assert.equal(merged.visible,true);
+    assert.ok(lod.nodes.every(n=>!n.visible));
+    // Hysteresis: stay merged between the lower and upper thresholds.
+    updateVehicleDetail(rig,22);
+    assert.equal(lod.active,true);
+    updateVehicleDetail(rig,25);
+    assert.equal(lod.active,false);
+    assert.equal(merged.visible,false);
+    assert.ok(lod.nodes.every(n=>n.visible));
+
+    const second=buildWheelLod(build(),prototype);
+    assert.equal(second.meshes[0].geometry,merged.geometry);
+});
+
+test('battle resolution ignores individual stalls and only recovers after sustained headroom',()=>{
+    const control=battleResolution(),{balanced,performance,high}=qualityPresets;
+    function run(preset,hz,frames){
+        for(let i=0;i<frames;i++)control.sample(preset,1/hz);
+        return control.scale;
+    }
+    assert.equal(run(balanced,10,5),1);
+    run(balanced,60,75);
+    control.sample(balanced,.15);
+    for(const delta of [0,NaN,1,-1])control.sample(balanced,delta);
+    assert.equal(run(balanced,60,70),1);
+    assert.ok(run(balanced,30,45)<1);
+    assert.equal(run(balanced,20,150),.7);
+    assert.equal(run(balanced,60,240),.7);
+    assert.equal(run(balanced,60,900),1);
+    assert.ok(run(performance,30,50)<1);
+    control.reset();
+    assert.equal(run(high,20,160),1);
+});
+
+test('battle resolution lets a buffer resize settle before stepping down again',()=>{
+    const control=battleResolution(),{balanced}=qualityPresets;
+    for(let i=0;i<120;i++)control.sample(balanced,1/60);
+    assert.equal(control.scale,1);
+    let reduced=null;
+    for(let i=0;i<120;i++){
+        const scale=control.sample(balanced,1/30);
+        if(scale<1){reduced=scale;break;}
+    }
+    assert.ok(reduced!==null);
+    // Frames immediately after the resize must not stack another canvas commit.
+    for(let i=0;i<40;i++)assert.equal(control.sample(balanced,1/30),reduced);
+    let lowered=false;
+    for(let i=0;i<80;i++){
+        if(control.sample(balanced,1/30)<reduced){lowered=true;break;}
+    }
+    assert.ok(lowered);
 });
 
 test('graphics presets retain the balanced default and bound Retina and large-screen buffers', () => {

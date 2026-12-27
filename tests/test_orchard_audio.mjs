@@ -2,6 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vehicles from '../lib/orchard-vehicles.json' with {type:'json'};
 import {engineProfiles,engineProfile,engineState,traverseState,gunVoice} from '../lib/orchard-sound-profiles.mjs';
+import {collisionCue} from '../lib/orchard-audio.mjs';
+
+test('hull contact rings longer and hits harder at speed, then fades with distance',()=>{
+    function sound(strength,distance,player=false){
+        const voices=[];
+        collisionCue({strength,player},distance,
+            (hz,dur,gain,type,delay)=>voices.push({hz,gain,end:delay+dur}),
+            (dur,gain,hz,delay)=>voices.push({noise:true,hz,gain,end:delay+dur}));
+        return voices;
+    }
+    const tap=sound(.1,3,true),ram=sound(1,3,true),far=sound(1,65);
+    const bass=voices=>voices.find(v=>!v.noise&&v.hz<200);
+    const end=voices=>Math.max(...voices.map(v=>v.end));
+    assert.ok(tap.some(v=>v.noise)&&tap.some(v=>!v.noise&&v.hz>1000));
+    assert.ok(bass(tap).gain<bass(ram).gain&&bass(far).gain<bass(sound(1,8)).gain);
+    assert.ok(end(tap)<end(ram)&&end(ram)<.5);
+    assert.deepEqual(sound(1,120),[]);
+});
 
 test('every vehicle type has an engine profile plus positive caliber and recoil',()=>{
     for(const [type,spec] of Object.entries(vehicles)){

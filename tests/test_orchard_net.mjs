@@ -10,6 +10,43 @@ const setup={map:'town',mode:'duel',host:'sherman',guest:'panzer4'};
 const idle={drive:0,steer:0,pitch:0,yaw:0};
 const wire=value=>JSON.parse(JSON.stringify(value));
 
+test('two moving hulls share one impact based on closing speed, with seat-relative feedback',()=>{
+    for(const facing of [true,false]){
+        const c={...setup,map:'airfield',guest:'sherman'},s=createDuo(c,51);
+        const a=s.player,b=s.duo.guest;
+        Object.assign(a,{x:-5.4,z:0,angle:0,speed:7});
+        Object.assign(b,{x:0,z:0,angle:facing?Math.PI:0,speed:6});
+        beginGame(s);
+        const drive={...idle,drive:1};
+        const events=stepDuo(s,drive,drive);
+        const g=guestView(c,51,wire(guestFrame(s,events,true)));
+        const hits=g.events.filter(e=>e.kind==='collision');
+        assert.equal(hits.length,1);
+        assert.ok(hits[0].player&&s.events.find(e=>e.kind==='collision').player);
+        assert.ok(Math.abs(hits[0].speed-(facing?13:1))<.1);
+        const loss=facing?.5:0;
+        for(const state of [s,g]){
+            assert.deepEqual([state.player.hp,state.enemies[0].hp],[7-loss,7-loss]);
+            const p=state.report.player;
+            assert.deepEqual([p.damageDealt,p.damageTaken,p.shots,p.hits],[loss,loss,0,0]);
+        }
+    }
+});
+
+test('a collision between a guest and an AI only shakes the guest seat',()=>{
+    const s=createDuo({...setup,map:'airfield',mode:'teams'},51);
+    Object.assign(s.duo.guest,{x:-5,z:0,angle:0,speed:7});
+    const target=s.allies[0];
+    target.x=-5+vehicles[target.type].halfLength+vehicles[s.duo.guest.type].halfLength+.01;
+    Object.assign(target,{z:0,angle:0,disabledUntil:10});
+    beginGame(s);
+    const events=stepDuo(s,idle,{...idle,drive:1});
+    assert.equal(s.events.find(e=>e.kind==='collision').player,false);
+    assert.equal(events.find(e=>e.kind==='collision').player,true);
+    assert.equal(s.report.player.damageTaken,0);
+    assert.equal(s.duo.report.player.damageTaken,.25);
+});
+
 test('duel codes, map, mode and seats are bounded, inputs cannot control someone else or modify rules',()=>{
     assert.ok(validCode('123456'));
     for(const code of ['00000','1234567',123456,null,'ABCDEF','12345\n'])assert.ok(!validCode(code));

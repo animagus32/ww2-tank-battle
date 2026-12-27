@@ -1,13 +1,111 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {beginGame,createGame,pauseGame,rosterPresets,stepGame} from '../lib/orchard-game.mjs';
-import {applyOrder} from '../lib/orchard-orders.mjs';
+import {applyOrder,formationSlots} from '../lib/orchard-orders.mjs';
 
 function mission(mode,map='town'){
     const s=createGame(11,rosterPresets.scoutPatrol,'normal',map,mode);
     beginGame(s);
     return s;
 }
+function runway(){
+    const s=mission('classic','airfield');
+    for(const enemy of s.enemies)enemy.disabledUntil=100;
+    const crew=[s.player,...s.allies];
+    crew.forEach((v,i)=>Object.assign(v,{x:-30,z:[6.75,-8.25,-.75][i],angle:0,gun:0}));
+    return s;
+}
+function advance(s,ticks){
+    for(let i=0;i<ticks;i++)stepGame(s,{commander:true});
+}
+test('a drag lays out a line across the facing and each hull turns after braking',()=>{
+    const s=runway(),crew=[s.player,...s.allies];
+    const order={kind:'move',ids:crew.map(v=>v.id),x:-12,z:-.75,facing:Math.PI/2};
+    const preview=formationSlots(crew,order);
+    assert.deepEqual(formationSlots([...crew].reverse(),order),preview);
+    applyOrder(s,order);
+    for(const {unit,x,z} of preview){
+        assert.equal(unit.angle,0);
+        assert.ok(Math.hypot(unit.order.x-x,unit.order.z-z)<.01);
+    }
+    advance(s,620);
+    for(const {unit,x,z} of preview){
+        assert.ok(Math.hypot(unit.x-x,unit.z-z)<1.5);
+        assert.ok(Math.cos(unit.angle-order.facing)>.999);
+        assert.equal(unit.order.kind,'hold');
+        assert.equal(unit.speed,0);
+    }
+});
+test('queued waypoints steer the hull in order and replay identically across pause and restore',()=>{
+    const s=runway(),p=s.player,ids=[p.id];
+    s.allies=[];
+    stepGame(s,{commander:true,orders:[
+        {kind:'move',ids,x:-12,z:p.z,facing:Math.PI/2},
+        {kind:'move',ids,x:3,z:p.z,facing:Math.PI,append:true}
+    ]});
+    assert.equal(p.order.queue.length,1);
+    assert.equal(p.route.at(-1).x,-12);
+    advance(s,185);
+    pauseGame(s);
+    const paused=structuredClone(s);
+    stepGame(s,{commander:true,orders:[{kind:'hold',ids}]});
+    assert.deepEqual(s,paused);
+    pauseGame(s);
+    const restored=structuredClone(s);
+    advance(s,360);advance(restored,360);
+    assert.deepEqual(s,restored);
+    assert.ok(Math.abs(p.x-3)<1.5&&Math.cos(p.angle)<-.999);
+    assert.deepEqual(p.order,{kind:'hold',facing:Math.PI});
+});
+test('reverse uses negative speed, while attack move brakes on contact and resumes when clear',()=>{
+    const s=runway(),p=s.player,ids=[p.id],enemy=s.enemies[0];
+    s.allies=[];
+    applyOrder(s,{ids,kind:'reverse',x:-45,z:p.z});
+    advance(s,85);
+    assert.ok(p.speed<0&&p.x<-31&&Math.cos(p.angle)>.99);
+    advance(s,300);
+    assert.equal(p.order.kind,'hold');
+    Object.assign(enemy,{x:-20,z:p.z});
+    p.nextShotAt=100;
+    applyOrder(s,{ids,kind:'advance',x:-28,z:p.z});
+    const before=p.x;
+    advance(s,60);
+    assert.equal(p.x,before);
+    assert.equal(p.order.kind,'advance');
+    enemy.z=110;
+    advance(s,100);
+    assert.ok(p.x>before+2);
+});
+test('queued attacks respect fog and skip dead targets, replacement and takeover discard only the relevant queues',()=>{
+    const s=mission('elimination','airfield'),p=s.player,a=s.allies[0],e=s.enemies[0],ids=[p.id,a.id];
+    const move={kind:'move',x:-130,z:60,ids};
+    applyOrder(s,move);
+    const attack={kind:'attack',targetId:e.id,append:true,ids};
+    e.spotted=false;applyOrder(s,attack);
+    assert.equal(p.order.queue,undefined);
+    e.spotted=true;applyOrder(s,attack);
+    const known=e.x;
+    e.spotted=false;e.x-=20;
+    applyOrder(s,{...move,x:-100,append:true});
+    assert.equal(p.order.queue[0].x,known);
+    assert.equal(p.order.queue.length,2);
+    assert.notEqual(p.order.queue[1].z,a.order.queue[1].z);
+    applyOrder(s,{...move,ids:[p.id],z:40});
+    assert.equal(p.order.queue,undefined);
+    assert.equal(a.order.queue.length,2);
+    applyOrder(s,{kind:'hold',ids:[a.id]});
+    assert.deepEqual(a.order,{kind:'hold'});
+    e.spotted=true;
+    applyOrder(s,{...attack,append:false});
+    applyOrder(s,{...move,append:true});
+    s.enemies=s.enemies.filter(v=>v!==e);
+    advance(s,1);
+    assert.equal(p.order.kind,'move');
+    applyOrder(s,{...move,x:-100,append:true});
+    stepGame(s,{takeControl:a.id});
+    assert.equal(a.order,undefined);
+    assert.equal(p.order.queue.length,1);
+});
 test('group orders have distinct reachable berths, survive handover and replay on fixed steps',()=>{
     const s=mission('elimination','station');
     const crew=[s.player,...s.allies],ids=crew.map(v=>v.id);

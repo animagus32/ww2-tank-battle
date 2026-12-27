@@ -17,6 +17,18 @@ function fixture(reduced=false){
     return {fx,lamp,mesh,camera};
 }
 
+test('warming the fire shader reuses the live batch and emits no damage or light',()=>{
+    const {fx,mesh,lamp,camera}=fixture(),sample=new T.Group();
+    fx.warm(sample);
+    assert.equal(sample.children.length,1);
+    assert.equal(sample.children[0].geometry,mesh.geometry);
+    assert.equal(sample.children[0].material,mesh.material);
+    fx.begin(camera,.1,false);
+    fx.end(new Set());
+    assert.equal(mesh.visible,false);
+    assert.equal(lamp.intensity,0);
+});
+
 test('wreck smoke follows the lifetime of physical cover',()=>{
     const {fx,mesh,camera,lamp}=fixture();
     function draw(age){

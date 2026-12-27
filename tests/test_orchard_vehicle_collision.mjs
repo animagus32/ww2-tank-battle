@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {beginGame,createGame,driveSpec,pauseGame,stepGame} from '../lib/orchard-game.mjs';
+import {beginGame,createGame,driveSpec,pauseGame,setFriendlyFire,stepGame} from '../lib/orchard-game.mjs';
 import {clearHullMotion,hullBox} from '../lib/orchard-hulls.mjs';
+import {summarize} from '../lib/orchard-report.mjs';
 import vehicles from '../lib/orchard-vehicles.json' with {type:'json'};
 
 function runway(playerType='tiger2',otherType='sherman'){
@@ -14,6 +15,91 @@ function runway(playerType='tiger2',otherType='sherman'){
 function advance(game,frames,input){
     for(let i=0;i<frames;i++)stepGame(game,input);
 }
+const collisions=game=>game.events.filter(e=>e.kind==='collision');
+
+test('a run-up dents both tanks once until they separate, even after restoring a contact',()=>{
+    const game=runway('sherman','tiger2'),p=game.player,b=game.enemies[0];
+    p.x=-14;
+    advance(game,190,{drive:1});
+    const hit=collisions(game)[0];
+    assert.deepEqual([hit.aId,hit.bId,hit.aDamage,hit.bDamage],[p.id,b.id,.25,.25]);
+    assert.ok(hit.player&&hit.speed>4&&hit.speed<10);
+    assert.ok(Math.abs(hit.x+vehicles.tiger2.halfLength)<1e-6&&Math.abs(hit.z)<1e-6);
+    assert.ok(hit.y>0&&hit.y<vehicles.sherman.upperHull);
+    const restored=structuredClone(game);
+    pauseGame(game);
+    const paused=structuredClone(game);
+    advance(game,30,{drive:1});
+    assert.deepEqual(game,paused);
+    pauseGame(game);
+    for(const s of [game,restored]){
+        // Simulate a renewed push while the hulls are still touching.
+        s.player.driveVelocity=8;
+        advance(s,240,{drive:1});
+        assert.equal(collisions(s).length,1);
+        assert.equal(s.player.hp,p.maxHp-.25);
+        assert.equal(s.enemies[0].hp,b.maxHp-.25);
+        advance(s,240,{drive:-1});
+        advance(s,420,{drive:1});
+        assert.equal(collisions(s).length,2);
+        assert.equal(s.player.hp,p.maxHp-.5);
+        assert.equal(s.enemies[0].hp,b.maxHp-.5);
+        const report=summarize(s.report);
+        assert.deepEqual([report.damageDealt,report.damageTaken,report.hits,report.shots,report.kills],[.5,.5,0,0,0]);
+    }
+    assert.deepEqual(game,restored);
+});
+
+test('slow reversing and a fast glancing corner contact give feedback without damage',()=>{
+    const reverse=runway('sherman');
+    Object.assign(reverse.player,{x:-5.37,angle:Math.PI,speed:-2});
+    stepGame(reverse,{drive:-1});
+    const scrape=runway('sherman'),a=.2,{halfLength:l,halfWidth:w}=vehicles.sherman;
+    Object.assign(scrape.player,{angle:a,speed:9,x:-l*Math.cos(a)+w*Math.sin(a),
+        z:-w-l*Math.sin(a)-w*Math.cos(a)-.004});
+    stepGame(scrape,{drive:1});
+    for(const game of [reverse,scrape]){
+        const [e]=collisions(game);
+        assert.ok(e.speed>1&&e.speed<3&&e.strength>0);
+        assert.equal(e.aDamage+e.bDamage,0);
+        assert.equal(game.player.hp,game.player.maxHp);
+        assert.equal(game.enemies[0].hp,game.enemies[0].maxHp);
+    }
+    const corner=collisions(scrape)[0];
+    assert.ok(Math.abs(corner.x-.004/Math.tan(a))<1e-5&&Math.abs(corner.z+w)<1e-5);
+});
+
+test('a high-speed scout hit is capped, respects immunity and never heals or finishes a damaged hull',()=>{
+    for(const [hp,protectedTime,loss] of [[7,0,.25],[7,2,0],[.375,0,.125],[.125,0,0]]){
+        const s=runway('sdkfz222'),b=s.enemies[0];
+        Object.assign(s.player,{x:-7,speed:14});
+        Object.assign(b,{hp,invulnerable:protectedTime});
+        advance(s,30,{drive:1});
+        const [e]=collisions(s);
+        assert.ok(e.speed>10);
+        assert.deepEqual([e.aDamage,e.bDamage,b.hp],[.25,loss,hp-loss]);
+        assert.equal(s.wrecks.length,0);
+        assert.equal(s.score,0);
+    }
+});
+
+test('allied hull contacts respect the friendly fire switch and share the reduced loss',()=>{
+    for(const enabled of [false,true]){
+        const s=createGame(51,{mixed:true,friendly:['sherman','sherman'],enemy:['tiger2']},'normal','airfield','elimination');
+        setFriendlyFire(s,enabled);
+        const a=s.player,b=s.allies[0];
+        Object.assign(a,{x:-5.4,z:0,angle:0,speed:7});
+        Object.assign(b,{x:0,z:0,angle:0,disabledUntil:90});
+        beginGame(s);
+        stepGame(s,{drive:1});
+        const [e]=collisions(s),loss=enabled?.125:0;
+        assert.ok(e.sameTeam);
+        assert.deepEqual([a.hp,b.hp],[7-loss,7-loss]);
+        assert.equal(s.report.team.friendlyFireDamage,2*loss);
+        assert.equal(s.report.player.damageDealt,0);
+        assert.equal(s.report.player.damageTaken,loss);
+    }
+});
 
 test('the bumpers stop at the combined model lengths in either gear and can pull apart',()=>{
     for(const [type,gear] of [['tiger2',1],['sdkfz222',-1]]){
@@ -38,6 +124,7 @@ test('opposing hulls pass with centimetres to spare beside their tracks at an ob
     for(let i=0;i<360 && p.x*c+p.z*s<=6;i++)stepGame(game,{drive:1});
     assert.ok(p.x*c+p.z*s>6);
     assert.ok(Math.abs(p.z*c-p.x*s-separation)<1e-7);
+    assert.equal(collisions(game).length,0);
 });
 
 test('the protruding corner of a diagonally parked tank stops the approaching hull',()=>{
@@ -106,6 +193,7 @@ test('an angled wreck blocks recoil, and a legacy overlap can back out without d
     assert.equal(p.x,overlapX);
     advance(game,120,{drive:-1});
     assert.ok(p.x*c+p.z*s < -span);
+    assert.equal(collisions(game).length,0);
 });
 
 test('a long sweep cannot skip a parked hull and collision resolves identically from a paused snapshot',()=>{

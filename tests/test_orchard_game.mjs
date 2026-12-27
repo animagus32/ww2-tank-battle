@@ -685,6 +685,45 @@ test('seeded 6v6 starts vary on both sides with safe pairwise spacing and clear 
     assert.ok(friends.size>32 && foes.size>32);
     assert.deepEqual(createGame(0,defaultRoster),createGame(0,defaultRoster));
 });
+test('house and brick lookup grids match the raw footprints across their cell seams',()=>{
+    const houses=townBoard.houses;
+    assert.ok(houses.length);
+    const insideHouse=(x,z)=>houses.some(h=>Math.abs(x-h.x)<h.halfX&&Math.abs(z-h.z)<h.halfZ);
+    for(const h of houses){
+        for(const dx of [-h.halfX-.01,h.halfX+.01,-h.halfX*.5,0,h.halfX*.5])
+            for(const dz of [-h.halfZ-.01,h.halfZ+.01,0,h.halfZ*.5])
+                assert.equal(townBoard.inHouse(h.x+dx,h.z+dz),insideHouse(h.x+dx,h.z+dz));
+    }
+    for(let x=-140;x<=140;x+=7.3)for(let z=-140;z<=140;z+=6.1)
+        assert.equal(townBoard.inHouse(x,z),insideHouse(x,z));
+
+    const bricks=[{x:-20.5,z:33.2,hp:2},{x:19.7,z:-8.6,hp:1},{x:0.2,z:0.1,hp:0},{x:55.4,z:12.8,hp:2}];
+    const state={bricks};
+    const insideBrick=(x,z)=>bricks.find(b=>b.hp>0&&Math.abs(x-b.x)<1.18&&Math.abs(z-b.z)<.54);
+    for(const b of bricks){
+        for(const dx of [-1.17,1.17,-2.39,2.41,0])for(const dz of [-.53,.53,0])
+            assert.equal(brickAt(state,b.x+dx,b.z+dz),insideBrick(b.x+dx,b.z+dz));
+    }
+    for(let x=-90;x<=90;x+=3.7)for(let z=-90;z<=90;z+=3.1)
+        assert.equal(brickAt(state,x,z),insideBrick(x,z));
+    // A new brick list rebuilds the grid; a shorter live list does too.
+    const moved=[{x:100,z:100,hp:2}];
+    assert.equal(brickAt({bricks:moved},-20.5,33.2),undefined);
+    assert.equal(brickAt({bricks:moved},100,100),moved[0]);
+    bricks.pop();
+    assert.equal(brickAt(state,55.4,12.8),undefined);
+    bricks.push({x:8,z:8,hp:1});
+    assert.equal(brickAt(state,8,8),bricks[bricks.length-1]);
+});
+
+
+test('opened ruins leave the visibility grid when cover changes mid-match',()=>{
+    const [first]=townBoard.houses;
+    const ruin=h=>({...h,c:Math.cos(h.yaw),s:Math.sin(h.yaw),building:true,kind:'ruin'});
+    const damaged=townBoard.withClearings([ruin(first)]);
+    assert.equal(damaged.inHouse(first.x,first.z),false);
+    assert.equal(townBoard.inHouse(first.x,first.z),true);
+});
 test('town map footprints contain landmarks, solid buildings and shelled ruins with gaps',()=>{
     assert.ok(orchardBuildings.length>=25);
     assert.ok(townPlaza && townPlaza.length===4);

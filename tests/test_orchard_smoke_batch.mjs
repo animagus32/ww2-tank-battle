@@ -32,6 +32,22 @@ test('puffs sort far to near in one draw and flashes use a separate additive pas
     assert.equal(flash.geometry.drawRange.count,8*6);
 });
 
+test('prepare creates both smoke layers early and warm samples reuse them',()=>{
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.1,120);
+    const fx=makeSmokeBatch(scene,camera,8);
+    fx.prepare();
+    assert.equal(scene.children.length,2);
+    const smoke=scene.getObjectByName('Battlefield smoke'),flash=scene.getObjectByName('Muzzle flashes');
+    assert.ok(smoke&&flash&&smoke.visible===false&&flash.visible===false);
+    const sample=new T.Group();
+    fx.warm(sample);
+    assert.equal(sample.children.length,2);
+    assert.equal(sample.children[0].geometry,smoke.geometry);
+    assert.equal(sample.children[0].material,smoke.material);
+    assert.equal(sample.children[1].geometry,flash.geometry);
+    assert.equal(sample.children[1].material,flash.material);
+});
+
 test('an off-centre view clips smoke using the actual camera and keeps edge overlap',()=>{
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(90,1,.1,40);
     camera.setViewOffset(200,100,100,0,100,100);
